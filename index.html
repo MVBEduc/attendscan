@@ -187,6 +187,16 @@
   .mini-btn.del { color: #dc2626; border-color: #fca5a5; background: #fef2f2; }
 
   #toast { position: fixed; left: 50%; bottom: calc(20px + var(--safe-bot)); transform: translateX(-50%); background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 999px; font-size: 0.82rem; font-weight: 700; z-index: 90; box-shadow: 0 6px 20px rgba(0,0,0,0.28); max-width: 92vw; text-align: center; }
+
+  .ses-chip-list { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px; }
+  .ses-chip {
+    flex-shrink: 0; border: 1.5px solid #cbd5e1; background: #fff; color: var(--ink);
+    border-radius: 10px; padding: 6px 10px; font-size: 0.74rem; font-weight: 800; cursor: pointer;
+    text-align: left; line-height: 1.25;
+  }
+  .ses-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .note-inp { margin-top: 4px; padding: 5px 8px !important; font-size: 0.75rem !important; border-radius: 8px !important; font-weight: 500 !important; }
+  .sort-pills { display: flex; gap: 4px; }
 </style>
 <script src="./zxing.min.js"></script>
 </head>
@@ -249,7 +259,7 @@
     </button>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      AttendScan PWA v1.0.2 • ZXing Offline • Combined Classes
+      AttendScan PWA v1.0.3 • Full 2-Way Attendance & Tombstones
     </div>
   </section>
 
@@ -305,7 +315,7 @@
         </div>
         <button id="btnAttChangeClass" class="btn btn-outline btn-sm" type="button">Change</button>
       </div>
-      <div class="grid-2">
+      <div class="grid-2" style="margin-bottom:8px;">
         <div>
           <label class="fld" for="attTermSel">Term / Period</label>
           <select id="attTermSel"></select>
@@ -315,6 +325,17 @@
           <input id="attDateInp" type="date">
         </div>
       </div>
+      <div style="margin-bottom:8px;">
+        <label class="fld" for="attTopicInp">Session Topic / Details (Optional)</label>
+        <input id="attTopicInp" type="text" placeholder="e.g., Lesson 3 Discussion / Quiz Day">
+      </div>
+      <div class="row" style="margin-bottom:8px;">
+        <button id="btnAttNewSes" class="btn btn-primary btn-sm" style="flex:1;" type="button">+ New Session</button>
+        <button id="btnAttPullSes" class="btn btn-outline btn-sm" type="button">↻ Pull Sessions</button>
+        <button id="btnAttDelSes" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fca5a5;" type="button">🗑 Delete</button>
+      </div>
+      <div style="font-size:0.68rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Recorded Sessions (MacBook + iPhone)</div>
+      <div id="attSessionsList" class="ses-chip-list"></div>
     </div>
 
     <div id="attContent" class="hidden">
@@ -362,8 +383,12 @@
       <div class="card card-tight">
         <div class="row-between" style="margin-bottom:6px;">
           <div style="font-weight:800;font-size:0.9rem;">Roll Call List</div>
-          <div id="attSyncStatus" style="font-size:0.73rem;font-weight:800;color:var(--muted);"></div>
+          <div class="sort-pills">
+            <button id="btnAttSortName" class="chip active" style="padding:4px 9px;font-size:0.7rem;" type="button">Name A–Z</button>
+            <button id="btnAttSortMajor" class="chip" style="padding:4px 9px;font-size:0.7rem;" type="button">Major A–Z</button>
+          </div>
         </div>
+        <div id="attSyncStatus" style="font-size:0.72rem;font-weight:800;color:var(--muted);margin-bottom:6px;"></div>
         <div id="attRosterList"></div>
       </div>
 
@@ -573,6 +598,15 @@
     });
     return _dbPromise;
   }
+  async function idbGet(store, key) {
+    const db = await openDb();
+    return new Promise((res) => {
+      const tx = db.transaction(store, "readonly");
+      const req = tx.objectStore(store).get(key);
+      req.onsuccess = () => res(req.result || null);
+      req.onerror = () => res(null);
+    });
+  }
   async function idbGetAll(store) {
     const db = await openDb();
     return new Promise((res) => {
@@ -591,6 +625,15 @@
       tx.onerror = () => rej(tx.error);
     });
   }
+  async function idbClear(store) {
+    const db = await openDb();
+    return new Promise((res) => {
+      const tx = db.transaction(store, "readwrite");
+      tx.objectStore(store).clear();
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    });
+  }
   async function idbDelete(store, key) {
     const db = await openDb();
     return new Promise((res) => {
@@ -599,6 +642,17 @@
       tx.oncomplete = () => res(true);
       tx.onerror = () => res(false);
     });
+  }
+
+  
+  const DEL_ATT_KEY = "attendscan_deleted_att_ids_v1";
+  function getDeletedAttIds() {
+    try { const arr = JSON.parse(localStorage.getItem(DEL_ATT_KEY) || "[]"); return Array.isArray(arr) ? arr : []; }
+    catch (e) { return []; }
+  }
+  function addDeletedAttIds(ids) {
+    const set = new Set([...getDeletedAttIds(), ...(ids || []).filter(Boolean)]);
+    localStorage.setItem(DEL_ATT_KEY, JSON.stringify(Array.from(set).slice(-1000)));
   }
 
   const state = {
@@ -611,6 +665,7 @@
     activeTerm: "",
     combineClasses: true,
     attDate: todayIso(),
+    attSortBy: "name",
     recTab: "scan",
     recPts: 1,
     recSortBy: "name",
@@ -637,7 +692,7 @@
       ? [{ key: "0", label: "Term 1" }, { key: "1", label: "Term 2" }, { key: "2", label: "Term 3" }]
       : [{ key: "prelim", label: "Prelim" }, { key: "midterm", label: "Midterm" }, { key: "final", label: "Final" }];
   }
-  function getWsClasses(ws) { return state.rosters.filter(c => (c.school || "sct") === ws); }
+  function getWsClasses(ws) { return state.rosters.filter(c => (c.school || "sct") === ws).sort((a, b) => classDisplayName(a).localeCompare(classDisplayName(b))); }
   function getClassById(id) { return state.rosters.find(c => c.id === id) || null; }
   function attKey(ws, classId, term, date) { return `${ws}__${classId}__${term}__${date}`; }
   function recKey(ws, classId, term) { return `${ws}__${classId}__${term}`; }
@@ -864,7 +919,7 @@
     const k = attKey(state.ws, cls.id, state.activeTerm, state.attDate);
     let ses = state.attRecords.find(r => r.key === k);
     if (!ses) {
-      ses = { key: k, school: state.ws, classId: cls.id, className: classDisplayName(cls), term: state.activeTerm, date: state.attDate, startTime: null, records: {}, timestamps: {}, autoMarked: {}, manualLock: {}, updatedAt: 0, syncedAt: 0 };
+      ses = { key: k, school: state.ws, classId: cls.id, className: classDisplayName(cls), term: state.activeTerm, date: state.attDate, startTime: null, records: {}, timestamps: {}, autoMarked: {}, manualLock: {}, topic: "", notes: {}, updatedAt: 0, syncedAt: 0 };
     }
     return ses;
   }
@@ -955,7 +1010,46 @@
       ? `<strong>Started ${fmtTime(startTime)}</strong> • Late at <strong>${fmtTime(startTime + 16 * 60000)}</strong> • Auto-Absent at <strong>${fmtTime(startTime + 31 * 60000)}</strong>`
       : `<strong>Timer ready:</strong> First scan or manual check-in starts the clock (0–15m Present • 16–30m Late • 31m+ Auto-Absent).`;
 
-    const allStu = getActiveStudents();
+    // Render topic input & Sessions List chips for active class/group
+    const primarySes = sesMap[classes[0].id];
+    const topicInp = document.getElementById("attTopicInp");
+    if (document.activeElement !== topicInp) topicInp.value = (primarySes && primarySes.topic) || "";
+
+    const activeIds = new Set(classes.map(c => c.id));
+    const sesChipsMap = new Map();
+    state.attRecords.forEach(r => {
+      if (r.school === state.ws && activeIds.has(r.classId) && r.date) {
+        const ck = `${r.term}__${r.date}`;
+        if (!sesChipsMap.has(ck)) sesChipsMap.set(ck, { term: r.term, date: r.date, topic: r.topic || "" });
+        else if (!sesChipsMap.get(ck).topic && r.topic) sesChipsMap.get(ck).topic = r.topic;
+      }
+    });
+    const sesChips = Array.from(sesChipsMap.values()).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
+    const sesListEl = document.getElementById("attSessionsList");
+    sesListEl.innerHTML = sesChips.length ? sesChips.map(sc => {
+      const tLbl = (getTermOptions(state.ws).find(t => t.key === sc.term) || {}).label || sc.term;
+      const isAct = sc.date === state.attDate && sc.term === state.activeTerm;
+      return `<button class="ses-chip ${isAct ? "active" : ""}" data-sterm="${esc(sc.term)}" data-sdate="${esc(sc.date)}" type="button">${esc(sc.date)}<br><span style="opacity:.8;font-weight:700;">${esc(tLbl)}${sc.topic ? " • " + esc(sc.topic.slice(0,18)) : ""}</span></button>`;
+    }).join("") : `<div style="font-size:0.74rem;color:var(--muted);padding:4px 0;">No saved sessions yet. Tap <strong>+ New Session</strong> or <strong>↻ Pull Sessions</strong>.</div>`;
+    sesListEl.querySelectorAll(".ses-chip").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.activeTerm = btn.dataset.sterm;
+        state.attDate = btn.dataset.sdate;
+        document.getElementById("attTermSel").value = state.activeTerm;
+        document.getElementById("attDateInp").value = state.attDate;
+        renderAttendanceView();
+      });
+    });
+
+    const allStu = getActiveStudents().slice().sort((a, b) => {
+      if (state.attSortBy === "major") {
+        const mc = String(a._secTag || "").localeCompare(String(b._secTag || ""));
+        if (mc !== 0) return mc;
+      }
+      return String(a.name || "").localeCompare(String(b.name || ""));
+    });
+    document.getElementById("btnAttSortName").classList.toggle("active", state.attSortBy === "name");
+    document.getElementById("btnAttSortMajor").classList.toggle("active", state.attSortBy === "major");
     const isComb = classes.length > 1;
     let cP = 0, cL = 0, cA = 0;
     const listEl = document.getElementById("attRosterList");
@@ -969,7 +1063,8 @@
       const pills = ["P", "L", "LE", "A", "AE"].map(code =>
         `<button class="att-pill ${st === code ? "active-" + code : ""}" data-cid="${esc(s._classId)}" data-sid="${esc(s.id)}" data-code="${code}" type="button">${code}</button>`
       ).join("");
-      return `<div class="stu-row"><div style="min-width:0;"><div class="stu-name">${esc(s.name)}${secTag}${autoTag}</div><div class="stu-meta">ID: ${esc(s.origId || "—")}${tStr}</div></div><div class="att-pills">${pills}</div></div>`;
+      const nVal = (ses && ses.notes && ses.notes[s.id]) || "";
+      return `<div class="stu-row" style="flex-direction:column;align-items:stretch;gap:6px;"><div class="row-between" style="flex-wrap:nowrap;"><div style="min-width:0;"><div class="stu-name">${esc(s.name)}${secTag}${autoTag}</div><div class="stu-meta">ID: ${esc(s.origId || "—")}${tStr}</div></div><div class="att-pills">${pills}</div></div><input class="note-inp" type="text" data-ncid="${esc(s._classId)}" data-nsid="${esc(s.id)}" value="${esc(nVal)}" placeholder="Optional note (e.g., excuse slip)"></div>`;
     }).join("") || `<div style="color:var(--muted);font-size:0.85rem;">No students in this roster.</div>`;
 
     listEl.querySelectorAll(".att-pill").forEach(btn => {
@@ -979,6 +1074,16 @@
       });
     });
 
+    listEl.querySelectorAll(".note-inp").forEach(inp => {
+      inp.addEventListener("change", async () => {
+        const ses = await getOrCreateAttSessionFor(inp.dataset.ncid);
+        if (!ses) return;
+        ses.notes = ses.notes || {};
+        if (inp.value.trim()) ses.notes[inp.dataset.nsid] = inp.value.trim();
+        else delete ses.notes[inp.dataset.nsid];
+        await saveAttSession(ses);
+      });
+    });
     document.getElementById("attStatP").textContent = cP;
     document.getElementById("attStatL").textContent = cL;
     document.getElementById("attStatA").textContent = cA;
@@ -1245,13 +1350,102 @@
       const snap = await state.db.collection("users").doc(state.user.uid).collection("meta").doc("rosters").get();
       if (!snap.exists || !Array.isArray(snap.data().classes)) { showToast("No rosters found. Sync from MacBook first."); return; }
       const remote = snap.data().classes;
-      if (remote.length > 0) await idbDelete("rosters", "demo_sct_bse_sample1");
+      await idbClear("rosters");
       for (const c of remote) if (c && c.id) await idbPut("rosters", c);
-      state.rosters = await idbGetAll("rosters");
+      state.rosters = (await idbGetAll("rosters")).sort((a, b) => classDisplayName(a).localeCompare(classDisplayName(b)));
       updateAuthUi();
       showToast(`Pulled ${remote.length} class roster(s)!`);
     } catch (err) { showToast("Pull failed: " + (err.message || err)); }
   }
+  
+  async function pullAttendanceSessionsFromCloud(quiet) {
+    try {
+      await ensureFirebase();
+      if (!state.user) { if (!quiet) showToast("Sign in on Home screen first."); return; }
+      const userRef = state.db.collection("users").doc(state.user.uid);
+
+      // Union tombstones with cloud
+      const tDoc = await userRef.collection("meta").doc("attendance_trash").get();
+      const remDel = (tDoc.exists && Array.isArray(tDoc.data().ids)) ? tDoc.data().ids : [];
+      const delSet = new Set([...getDeletedAttIds(), ...remDel].filter(Boolean));
+      const mergedDel = Array.from(delSet).slice(-1000);
+      localStorage.setItem(DEL_ATT_KEY, JSON.stringify(mergedDel));
+      await userRef.collection("meta").doc("attendance_trash").set({ ids: mergedDel, updatedAt: Date.now() }, { merge: true });
+
+      // Remove locally any tombstoned session
+      for (const rec of state.attRecords.slice()) {
+        if (delSet.has(rec.key)) {
+          await idbDelete("attendance", rec.key);
+        }
+      }
+
+      // Pull all non-deleted cloud sessions
+      const snap = await userRef.collection("attendance_sessions").get();
+      let pulled = 0;
+      for (const doc of snap.docs) {
+        const d = doc.data() || {};
+        const k = d.key || doc.id;
+        if (!k || delSet.has(k)) {
+          if (delSet.has(k)) { try { await userRef.collection("attendance_sessions").doc(doc.id).delete(); } catch (e) {} }
+          continue;
+        }
+        const local = await idbGet("attendance", k);
+        if (!local || (Number(d.updatedAt) || 0) >= (Number(local.updatedAt) || 0)) {
+          await idbPut("attendance", {
+            key: k,
+            school: d.school || "sct",
+            classId: d.classId || "",
+            className: d.className || "",
+            term: d.term || "prelim",
+            date: d.date || "",
+            startTime: d.startTime || null,
+            topic: d.topic || "",
+            notes: d.notes || {},
+            records: d.records || {},
+            timestamps: d.timestamps || {},
+            autoMarked: d.autoMarked || {},
+            manualLock: (local && local.manualLock) || {},
+            updatedAt: Number(d.updatedAt) || Date.now(),
+            syncedAt: Date.now()
+          });
+          pulled++;
+        }
+      }
+      state.attRecords = await idbGetAll("attendance");
+      updateHubBadges();
+      if (state.screen === "att") renderAttendanceView();
+      if (!quiet) showToast(`Synced ${pulled} attendance session(s)!`);
+    } catch (err) {
+      if (!quiet) showToast("Pull sessions error: " + (err.message || err));
+    }
+  }
+  async function deleteActiveAttSession() {
+    const classes = getActiveClasses();
+    if (!classes.length || !state.attDate || !state.activeTerm) return;
+    if (!confirm(`Delete attendance session on ${state.attDate} for ${activeGroupLabel()}?`)) return;
+    const keys = [];
+    for (const c of classes) {
+      const k = attKey(state.ws, c.id, state.activeTerm, state.attDate);
+      keys.push(k);
+      await idbDelete("attendance", k);
+      state.attRecords = state.attRecords.filter(r => r.key !== k);
+    }
+    addDeletedAttIds(keys);
+    updateHubBadges();
+    if (navigator.onLine && state.user) {
+      try {
+        await ensureFirebase();
+        const userRef = state.db.collection("users").doc(state.user.uid);
+        await userRef.collection("meta").doc("attendance_trash").set({ ids: getDeletedAttIds(), updatedAt: Date.now() }, { merge: true });
+        for (const k of keys) {
+          try { await userRef.collection("attendance_sessions").doc(k).delete(); } catch (e) {}
+        }
+      } catch (e) {}
+    }
+    renderAttendanceView();
+    showToast("Session deleted (will sync deletion to MacBook).");
+  }
+
   async function syncAttendanceToCloud() {
     const classes = getActiveClasses();
     if (!classes.length) { showToast("Select a class roster on the Hub first."); return; }
@@ -1263,7 +1457,7 @@
         await state.db.collection("users").doc(state.user.uid).collection("attendance_sessions").doc(ses.key).set({
           key: ses.key, school: ses.school, classId: ses.classId, className: ses.className,
           term: ses.term, date: ses.date, startTime: ses.startTime || null,
-          records: ses.records || {}, timestamps: ses.timestamps || {}, autoMarked: ses.autoMarked || {}, updatedAt: Date.now()
+          topic: ses.topic || "", notes: ses.notes || {}, records: ses.records || {}, timestamps: ses.timestamps || {}, autoMarked: ses.autoMarked || {}, updatedAt: Date.now()
         }, { merge: true });
         ses.syncedAt = Date.now();
         await idbPut("attendance", ses);
@@ -1452,6 +1646,35 @@
       renderAttendanceView(); showToast("Cleared auto-marked absences.");
     });
     document.getElementById("btnAttSyncNow").addEventListener("click", syncAttendanceToCloud);
+    document.getElementById("attTopicInp").addEventListener("change", async e => {
+      const val = e.target.value.trim();
+      for (const c of getActiveClasses()) {
+        const ses = await getOrCreateAttSessionFor(c.id);
+        if (!ses) continue;
+        ses.topic = val;
+        await saveAttSession(ses);
+      }
+      renderAttendanceView();
+    });
+    document.getElementById("btnAttNewSes").addEventListener("click", async () => {
+      const d = prompt("New session date (YYYY-MM-DD):", todayIso());
+      if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d.trim())) return;
+      const t = prompt("Session topic / details (optional):", "") || "";
+      state.attDate = d.trim();
+      document.getElementById("attDateInp").value = state.attDate;
+      for (const c of getActiveClasses()) {
+        const ses = await getOrCreateAttSessionFor(c.id);
+        if (!ses) continue;
+        ses.topic = t.trim();
+        await saveAttSession(ses);
+      }
+      renderAttendanceView();
+      showToast(`Created session for ${state.attDate}.`);
+    });
+    document.getElementById("btnAttPullSes").addEventListener("click", () => pullAttendanceSessionsFromCloud(false));
+    document.getElementById("btnAttDelSes").addEventListener("click", deleteActiveAttSession);
+    document.getElementById("btnAttSortName").addEventListener("click", () => { state.attSortBy = "name"; renderAttendanceView(); });
+    document.getElementById("btnAttSortMajor").addEventListener("click", () => { state.attSortBy = "major"; renderAttendanceView(); });
 
     document.getElementById("recTermSel").addEventListener("change", e => { state.activeTerm = e.target.value; renderRecitationView(); });
     document.querySelectorAll(".subtab").forEach(btn => btn.addEventListener("click", () => {
