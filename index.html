@@ -197,6 +197,19 @@
   .ses-chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
   .note-inp { margin-top: 4px; padding: 5px 8px !important; font-size: 0.75rem !important; border-radius: 8px !important; font-weight: 500 !important; }
   .sort-pills { display: flex; gap: 4px; }
+
+  .lock-pill { display:inline-flex; align-items:center; gap:5px; padding:6px 11px; border-radius:999px; font-size:0.74rem; font-weight:800; border:1px solid #cbd5e1; background:#f8fafc; color:#334155; cursor:pointer; white-space:nowrap; }
+  .lock-pill.locked { background:#fef2f2; border-color:#fca5a5; color:#b91c1c; }
+  .lock-pill.temp { background:#fffbeb; border-color:#fcd34d; color:#b45309; }
+  .att-pill:disabled { opacity:0.45; cursor:not-allowed; }
+  .btn-edit-stu { padding:4px 8px; border-radius:8px; border:1px solid #cbd5e1; background:#ffffff; color:#0f172a; font-size:0.7rem; font-weight:800; cursor:pointer; }
+  .att-locked-bar { background:#fef2f2; border:1px solid #fecaca; color:#991b1b; padding:7px 10px; border-radius:10px; font-size:0.76rem; font-weight:800; margin-bottom:8px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .att-locked-bar.temp { background:#fffbeb; border-color:#fde68a; color:#92400e; }
+  .att-ses-collapse-btn { background:#f1f5f9; border:1px solid #e2e8f0; color:#334155; font-size:0.72rem; font-weight:800; padding:5px 9px; border-radius:8px; cursor:pointer; }
+  .scan-compact-card { scroll-margin-top: 10px; }
+  .rec-search-compact { margin-bottom: 8px; }
+  .rec-search-compact .search-wrap input { padding: 9px 34px 9px 11px; font-size: 0.88rem; }
+
 </style>
 <script src="./zxing.min.js"></script>
 </head>
@@ -259,7 +272,7 @@
     </button>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      AttendScan PWA v1.0.3 • Full 2-Way Attendance & Tombstones
+      AttendScan PWA v1.0.4 • Full 2-Way Attendance & Tombstones
     </div>
   </section>
 
@@ -315,27 +328,33 @@
         </div>
         <button id="btnAttChangeClass" class="btn btn-outline btn-sm" type="button">Change</button>
       </div>
-      <div class="grid-2" style="margin-bottom:8px;">
-        <div>
-          <label class="fld" for="attTermSel">Term / Period</label>
-          <select id="attTermSel"></select>
+      <div class="row-between" style="margin-bottom:6px;">
+        <span id="attSesSummaryLine" style="font-size:0.74rem;font-weight:800;color:var(--muted);">Session Setup &amp; History</span>
+        <button id="btnAttToggleSesBox" class="att-ses-collapse-btn" type="button">Hide Setup ▲</button>
+      </div>
+      <div id="attSesBoxBody">
+        <div class="grid-2" style="margin-bottom:8px;">
+          <div>
+            <label class="fld" for="attTermSel">Term / Period</label>
+            <select id="attTermSel"></select>
+          </div>
+          <div>
+            <label class="fld" for="attDateInp">Date</label>
+            <input id="attDateInp" type="date">
+          </div>
         </div>
-        <div>
-          <label class="fld" for="attDateInp">Date</label>
-          <input id="attDateInp" type="date">
+        <div style="margin-bottom:8px;">
+          <label class="fld" for="attTopicInp">Session Topic / Details (Optional)</label>
+          <input id="attTopicInp" type="text" placeholder="e.g., Lesson 3 Discussion / Quiz Day">
         </div>
+        <div class="row" style="margin-bottom:8px;">
+          <button id="btnAttNewSes" class="btn btn-primary btn-sm" style="flex:1;" type="button">+ New Session</button>
+          <button id="btnAttPullSes" class="btn btn-outline btn-sm" type="button">↻ Pull Sessions</button>
+          <button id="btnAttDelSes" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fca5a5;" type="button">🗑 Delete</button>
+        </div>
+        <div style="font-size:0.68rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Recorded Sessions (MacBook + iPhone)</div>
+        <div id="attSessionsList" class="ses-chip-list"></div>
       </div>
-      <div style="margin-bottom:8px;">
-        <label class="fld" for="attTopicInp">Session Topic / Details (Optional)</label>
-        <input id="attTopicInp" type="text" placeholder="e.g., Lesson 3 Discussion / Quiz Day">
-      </div>
-      <div class="row" style="margin-bottom:8px;">
-        <button id="btnAttNewSes" class="btn btn-primary btn-sm" style="flex:1;" type="button">+ New Session</button>
-        <button id="btnAttPullSes" class="btn btn-outline btn-sm" type="button">↻ Pull Sessions</button>
-        <button id="btnAttDelSes" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fca5a5;" type="button">🗑 Delete</button>
-      </div>
-      <div style="font-size:0.68rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:4px;">Recorded Sessions (MacBook + iPhone)</div>
-      <div id="attSessionsList" class="ses-chip-list"></div>
     </div>
 
     <div id="attContent" class="hidden">
@@ -343,10 +362,17 @@
         <strong>Timer ready:</strong> First scan or manual check-in starts the clock (0–15m Present • 16–30m Late • 31m+ Auto-Absent).
       </div>
 
-      <div class="card card-tight">
+      <div id="attLockedBar" class="att-locked-bar hidden">
+        <span id="attLockedBarText">🔒 Session locked — open camera for latecomers or tap Edit on a student.</span>
+        <button id="btnAttToggleLock" class="lock-pill locked" type="button">🔒 Locked</button>
+      </div>
+      <div id="attCamCard" class="card card-tight scan-compact-card">
         <div class="row-between" style="margin-bottom:8px;">
           <div style="font-weight:800;font-size:0.9rem;">📷 Barcode ID Check-In</div>
-          <button id="btnAttToggleCam" class="btn btn-primary btn-sm" type="button">Activate Scanner</button>
+          <div class="row" style="gap:6px;">
+            <button id="btnAttLockQuick" class="lock-pill" type="button" title="Lock/Unlock this attendance session">🔓 Lock</button>
+            <button id="btnAttToggleCam" class="btn btn-primary btn-sm" type="button">Activate Scanner</button>
+          </div>
         </div>
         <div id="attCamArea" class="hidden">
           <div class="lock-banner">
@@ -428,26 +454,25 @@
         <span id="recPtsBadge">+1 pt / scan</span>
       </div>
 
-      <!-- MANUAL SEARCH CARD (RESULTS ABOVE INPUT SO KEYBOARD NEVER COVERS THEM) -->
-      <div id="recManualCard" class="card card-tight">
-        <label class="fld" for="recManualSearch">Manual Fallback (ID or Name — results appear above)</label>
-        <div id="recManualResults"></div>
-        <div class="search-wrap">
-          <input id="recManualSearch" type="text" placeholder="Type student ID or name..." autocomplete="off">
-          <button id="btnRecSearchClear" class="search-clear hidden" type="button" aria-label="Clear search">×</button>
-        </div>
-      </div>
-
-      <div class="card card-tight">
-        <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Points Per Scan</div>
-        <div class="chips" style="margin-bottom:10px;">
-          <button class="chip active" data-pts="1" type="button">+1</button>
-          <button class="chip" data-pts="2" type="button">+2</button>
-          <button class="chip" data-pts="3" type="button">+3</button>
-          <input id="recCustomPts" type="number" min="1" max="20" placeholder="Custom" style="width:92px;padding:6px 9px;font-size:0.82rem;border-radius:999px;">
+      <div id="recCamCard" class="card card-tight scan-compact-card">
+        <div id="recManualCard" class="rec-search-compact">
+          <div id="recManualResults"></div>
+          <div class="search-wrap">
+            <input id="recManualSearch" type="text" placeholder="Search ID or name (manual add)..." autocomplete="off">
+            <button id="btnRecSearchClear" class="search-clear hidden" type="button" aria-label="Clear search">×</button>
+          </div>
         </div>
 
-        <button id="btnRecToggleCam" class="btn btn-primary btn-block" style="margin-bottom:8px;" type="button">📷 Activate Scanner</button>
+        <div class="row-between" style="margin-bottom:8px;gap:6px;">
+          <div class="chips" style="gap:5px;">
+            <button class="chip active" data-pts="1" type="button">+1</button>
+            <button class="chip" data-pts="2" type="button">+2</button>
+            <button class="chip" data-pts="3" type="button">+3</button>
+            <input id="recCustomPts" type="number" min="1" max="20" placeholder="#" style="width:52px;padding:5px 7px;font-size:0.8rem;border-radius:999px;">
+          </div>
+          <button id="btnRecToggleCam" class="btn btn-primary btn-sm" type="button" style="white-space:nowrap;">📷 Activate Scanner</button>
+        </div>
+
         <div id="recCamArea" class="hidden">
           <div class="scanner-shell">
             <video id="recVideo" playsinline muted autoplay></video>
@@ -646,13 +671,39 @@
 
   
   const DEL_ATT_KEY = "attendscan_deleted_att_ids_v1";
-  function getDeletedAttIds() {
-    try { const arr = JSON.parse(localStorage.getItem(DEL_ATT_KEY) || "[]"); return Array.isArray(arr) ? arr : []; }
-    catch (e) { return []; }
+  const DEL_ATT_MAP_KEY = "attendscan_deleted_att_map_v2";
+  function getDeletedAttMap() {
+    const out = {};
+    try {
+      const arr = JSON.parse(localStorage.getItem(DEL_ATT_KEY) || "[]");
+      if (Array.isArray(arr)) arr.forEach(k => { if (k && !out[k]) out[k] = 1; });
+    } catch (e) {}
+    try {
+      const mp = JSON.parse(localStorage.getItem(DEL_ATT_MAP_KEY) || "{}");
+      if (mp && typeof mp === "object") Object.keys(mp).forEach(k => { const ts = Number(mp[k]) || 1; if (ts > (out[k] || 0)) out[k] = ts; });
+    } catch (e) {}
+    return out;
   }
+  function saveDeletedAttMap(mp) {
+    const keys = Object.keys(mp || {}).slice(-1000);
+    const trimmed = {};
+    keys.forEach(k => { trimmed[k] = Number(mp[k]) || 1; });
+    localStorage.setItem(DEL_ATT_KEY, JSON.stringify(keys));
+    localStorage.setItem(DEL_ATT_MAP_KEY, JSON.stringify(trimmed));
+    return trimmed;
+  }
+  function getDeletedAttIds() { return Object.keys(getDeletedAttMap()); }
   function addDeletedAttIds(ids) {
-    const set = new Set([...getDeletedAttIds(), ...(ids || []).filter(Boolean)]);
-    localStorage.setItem(DEL_ATT_KEY, JSON.stringify(Array.from(set).slice(-1000)));
+    const mp = getDeletedAttMap();
+    const now = Date.now();
+    (ids || []).forEach(k => { if (k) mp[k] = now; });
+    saveDeletedAttMap(mp);
+  }
+  function clearDeletedAttIds(ids) {
+    const mp = getDeletedAttMap();
+    let changed = false;
+    (ids || []).forEach(k => { if (k && mp[k]) { delete mp[k]; changed = true; } });
+    if (changed) saveDeletedAttMap(mp);
   }
 
   const state = {
@@ -698,11 +749,15 @@
   function recKey(ws, classId, term) { return `${ws}__${classId}__${term}`; }
   function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
 
+  function classSection(c) {
+    return String((c && (c.section || c.major || c.majorYear)) || "").trim();
+  }
   /* Format readable label showing Subject + Section/Major + Schedule */
   function classDisplayName(c) {
     if (!c) return "";
     const base = c.name || c.subjectCode || "Class";
-    const sec = c.majorYear && !base.toLowerCase().includes(String(c.majorYear).toLowerCase()) ? ` (${c.majorYear})` : "";
+    const rawSec = classSection(c);
+    const sec = rawSec && !base.toLowerCase().includes(rawSec.toLowerCase()) ? ` (${rawSec})` : "";
     return `${base}${sec}`;
   }
 
@@ -738,7 +793,7 @@
     const classes = getActiveClasses();
     const out = [];
     classes.forEach(c => {
-      const secTag = c.majorYear || c.subjectCode || "";
+      const secTag = classSection(c) || c.subjectCode || "";
       (c.students || []).forEach(s => {
         out.push({ ...s, _classId: c.id, _className: classDisplayName(c), _secTag: secTag });
       });
@@ -750,7 +805,7 @@
     const classes = getActiveClasses();
     if (!classes.length) return "No class selected";
     if (classes.length === 1) return classDisplayName(classes[0]);
-    const secs = classes.map(c => c.majorYear || c.name).filter(Boolean).join(" + ");
+    const secs = classes.map(c => classSection(c) || c.name).filter(Boolean).join(" + ");
     return `${classes[0].subjectCode || "Combined"} (${classes.length} combined: ${secs})`;
   }
 
@@ -863,13 +918,44 @@
   /* ===================================================================== */
   /* CAMERA                                                                */
   /* ===================================================================== */
+  function isSessionPastDate(dateStr) { return Boolean(dateStr && dateStr < todayIso()); }
+  function isGroupLocked(sesMap) {
+    const classes = getActiveClasses();
+    if (!classes.length || !state.attDate) return false;
+    return classes.some(c => {
+      const ses = (sesMap && sesMap[c.id]) || state.attRecords.find(r => r.key === attKey(state.ws, c.id, state.activeTerm, state.attDate));
+      if (!ses) return isSessionPastDate(state.attDate);
+      if (ses.manualUnlockedThisSession) return false;
+      if (typeof ses.locked === "boolean") return ses.locked || (isSessionPastDate(ses.date) && !ses.explicitlyUnlocked);
+      return isSessionPastDate(ses.date);
+    });
+  }
+  async function setGroupLocked(lockedFlag) {
+    for (const c of getActiveClasses()) {
+      const ses = await getOrCreateAttSessionFor(c.id);
+      if (!ses) continue;
+      ses.locked = !!lockedFlag;
+      ses.explicitlyUnlocked = !lockedFlag;
+      ses.manualUnlockedThisSession = !lockedFlag;
+      await saveAttSession(ses);
+    }
+    state.attCamTempUnlock = false;
+    renderAttendanceView();
+    showToast(lockedFlag ? "🔒 Attendance locked." : "🔓 Attendance unlocked.");
+  }
   async function stopCamera() {
+    const wasAttTemp = state.attCamTempUnlock && state.camMode === "att";
     if (state.camStream) { state.camStream.getTracks().forEach(t => t.stop()); state.camStream = null; }
     state.camMode = null;
     document.getElementById("attCamArea").classList.add("hidden");
     document.getElementById("recCamArea").classList.add("hidden");
     document.getElementById("btnAttToggleCam").textContent = "Activate Scanner";
     document.getElementById("btnRecToggleCam").textContent = "📷 Activate Scanner";
+    if (wasAttTemp) {
+      state.attCamTempUnlock = false;
+      renderAttendanceView();
+      showToast("Camera closed — attendance auto-locked again.");
+    }
   }
   async function toggleCamera(mode) {
     if (state.camMode === mode) { await stopCamera(); return; }
@@ -884,6 +970,19 @@
       videoEl.srcObject = stream; await videoEl.play();
       document.getElementById(mode === "att" ? "attCamArea" : "recCamArea").classList.remove("hidden");
       document.getElementById(mode === "att" ? "btnAttToggleCam" : "btnRecToggleCam").textContent = "Close Scanner";
+    if (mode === "att") {
+      if (isGroupLocked()) {
+        state.attCamTempUnlock = true;
+        showToast("Temp unlocked for latecomers — auto-locks when camera closes.");
+      }
+      const box = document.getElementById("attSesBoxBody");
+      const tog = document.getElementById("btnAttToggleSesBox");
+      if (box && tog) { box.classList.add("hidden"); tog.textContent = "Show Setup ▼"; }
+      renderAttendanceView();
+      setTimeout(() => document.getElementById("attCamCard").scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    } else if (mode === "rec") {
+      setTimeout(() => document.getElementById("recCamCard").scrollIntoView({ behavior: "smooth", block: "start" }), 120);
+    }
     } catch (err) {
       showFeedback(mode, "err", "Camera permission denied or unavailable. Use manual entry.");
     }
@@ -919,12 +1018,13 @@
     const k = attKey(state.ws, cls.id, state.activeTerm, state.attDate);
     let ses = state.attRecords.find(r => r.key === k);
     if (!ses) {
-      ses = { key: k, school: state.ws, classId: cls.id, className: classDisplayName(cls), term: state.activeTerm, date: state.attDate, startTime: null, records: {}, timestamps: {}, autoMarked: {}, manualLock: {}, topic: "", notes: {}, updatedAt: 0, syncedAt: 0 };
+      ses = { key: k, school: state.ws, classId: cls.id, className: classDisplayName(cls), term: state.activeTerm, date: state.attDate, startTime: null, locked: isSessionPastDate(state.attDate), records: {}, timestamps: {}, autoMarked: {}, manualLock: {}, topic: "", notes: {}, updatedAt: 0, syncedAt: 0 };
     }
     return ses;
   }
   async function saveAttSession(ses) {
     ses.updatedAt = Date.now();
+    clearDeletedAttIds([ses.key]);
     await idbPut("attendance", ses);
     const idx = state.attRecords.findIndex(r => r.key === ses.key);
     if (idx >= 0) state.attRecords[idx] = ses; else state.attRecords.push(ses);
@@ -1060,17 +1160,47 @@
       const tStr = ses && ses.timestamps[s.id] ? ` • ${fmtTime(ses.timestamps[s.id])}` : "";
       const autoTag = ses && ses.autoMarked[s.id] ? `<span class="auto-tag">AUTO</span>` : "";
       const secTag = isComb && s._secTag ? `<span class="sec-tag">${esc(s._secTag)}</span>` : "";
+      const lockedNow = isGroupLocked(sesMap) && !state.attCamTempUnlock;
       const pills = ["P", "L", "LE", "A", "AE"].map(code =>
-        `<button class="att-pill ${st === code ? "active-" + code : ""}" data-cid="${esc(s._classId)}" data-sid="${esc(s.id)}" data-code="${code}" type="button">${code}</button>`
+        `<button class="att-pill ${st === code ? "active-" + code : ""}" ${lockedNow ? "disabled" : ""} data-cid="${esc(s._classId)}" data-sid="${esc(s.id)}" data-code="${code}" type="button">${code}</button>`
       ).join("");
       const nVal = (ses && ses.notes && ses.notes[s.id]) || "";
-      return `<div class="stu-row" style="flex-direction:column;align-items:stretch;gap:6px;"><div class="row-between" style="flex-wrap:nowrap;"><div style="min-width:0;"><div class="stu-name">${esc(s.name)}${secTag}${autoTag}</div><div class="stu-meta">ID: ${esc(s.origId || "—")}${tStr}</div></div><div class="att-pills">${pills}</div></div><input class="note-inp" type="text" data-ncid="${esc(s._classId)}" data-nsid="${esc(s.id)}" value="${esc(nVal)}" placeholder="Optional note (e.g., excuse slip)"></div>`;
+      return `<div class="stu-row" style="flex-direction:column;align-items:stretch;gap:6px;"><div class="row-between" style="flex-wrap:nowrap;gap:6px;"><div style="min-width:0;"><div class="stu-name">${esc(s.name)}${secTag}${autoTag}</div><div class="stu-meta">ID: ${esc(s.origId || "—")}${tStr}</div></div><div style="display:flex;align-items:center;gap:4px;flex-shrink:0;"><div class="att-pills">${pills}</div><button class="btn-edit-stu" data-ecid="${esc(s._classId)}" data-esid="${esc(s.id)}" type="button">Edit</button></div></div>${nVal ? `<div style="font-size:0.72rem;color:#475569;font-style:italic;">Note: ${esc(nVal)}</div>` : ""}<input class="note-inp" ${lockedNow ? "disabled" : ""} type="text" data-ncid="${esc(s._classId)}" data-nsid="${esc(s.id)}" value="${esc(nVal)}" placeholder="Optional note (e.g., excuse slip)"></div>`;
     }).join("") || `<div style="color:var(--muted);font-size:0.85rem;">No students in this roster.</div>`;
+
+    const grpLocked = isGroupLocked(sesMap);
+    const bar = document.getElementById("attLockedBar");
+    const barTxt = document.getElementById("attLockedBarText");
+    const barBtn = document.getElementById("btnAttToggleLock");
+    const qBtn = document.getElementById("btnAttLockQuick");
+    const sumLine = document.getElementById("attSesSummaryLine");
+    if (sumLine) sumLine.textContent = `${state.activeTerm.toUpperCase()} • ${state.attDate || "—"}`;
+    if (state.attCamTempUnlock) {
+      bar.classList.remove("hidden"); bar.classList.add("temp");
+      barTxt.textContent = "📷 Temp unlocked for latecomers — auto-locks when camera closes.";
+      barBtn.textContent = "Lock Now"; barBtn.className = "lock-pill temp";
+      qBtn.textContent = "📷 Temp Open"; qBtn.className = "lock-pill temp";
+    } else if (grpLocked) {
+      bar.classList.remove("hidden", "temp");
+      barTxt.textContent = isSessionPastDate(state.attDate) ? "🔒 Past session auto-locked (tap Edit on any student or Unlock)." : "🔒 Attendance locked to prevent accidental taps.";
+      barBtn.textContent = "Unlock"; barBtn.className = "lock-pill locked";
+      qBtn.textContent = "🔒 Locked"; qBtn.className = "lock-pill locked";
+    } else {
+      bar.classList.add("hidden"); bar.classList.remove("temp");
+      qBtn.textContent = "🔓 Lock"; qBtn.className = "lock-pill";
+    }
 
     listEl.querySelectorAll(".att-pill").forEach(btn => {
       btn.addEventListener("click", () => {
+        if (btn.disabled) { showToast("Locked — tap Unlock or use Edit."); return; }
         const stu = allStu.find(x => x.id === btn.dataset.sid && x._classId === btn.dataset.cid);
         if (stu) markAttendance(stu, btn.dataset.code, false);
+      });
+    });
+    listEl.querySelectorAll(".btn-edit-stu").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const stu = allStu.find(x => x.id === btn.dataset.esid && x._classId === btn.dataset.ecid);
+        if (stu) openAttEditModal(stu);
       });
     });
 
@@ -1364,33 +1494,46 @@
       if (!state.user) { if (!quiet) showToast("Sign in on Home screen first."); return; }
       const userRef = state.db.collection("users").doc(state.user.uid);
 
-      // Union tombstones with cloud
       const tDoc = await userRef.collection("meta").doc("attendance_trash").get();
-      const remDel = (tDoc.exists && Array.isArray(tDoc.data().ids)) ? tDoc.data().ids : [];
-      const delSet = new Set([...getDeletedAttIds(), ...remDel].filter(Boolean));
-      const mergedDel = Array.from(delSet).slice(-1000);
-      localStorage.setItem(DEL_ATT_KEY, JSON.stringify(mergedDel));
-      await userRef.collection("meta").doc("attendance_trash").set({ ids: mergedDel, updatedAt: Date.now() }, { merge: true });
-
-      // Remove locally any tombstoned session
+      const tData = tDoc.exists ? (tDoc.data() || {}) : {};
+      const delMap = getDeletedAttMap();
+      if (Array.isArray(tData.ids)) tData.ids.forEach(k => { if (k && !delMap[k]) delMap[k] = 1; });
+      if (tData.map && typeof tData.map === "object") {
+        Object.keys(tData.map).forEach(k => { const ts = Number(tData.map[k]) || 1; if (ts > (delMap[k] || 0)) delMap[k] = ts; });
+      }
+      const protectedKeys = new Set();
       for (const rec of state.attRecords.slice()) {
-        if (delSet.has(rec.key)) {
+        const unsynced = (Number(rec.updatedAt) || 0) > (Number(rec.syncedAt) || 0);
+        const dTs = delMap[rec.key] || 0;
+        if (unsynced || (dTs && (Number(rec.updatedAt) || 0) > dTs)) {
+          protectedKeys.add(rec.key);
+          if (delMap[rec.key]) delete delMap[rec.key];
+        } else if (dTs && (Number(rec.updatedAt) || 0) <= dTs) {
           await idbDelete("attendance", rec.key);
         }
       }
+      const savedMap = saveDeletedAttMap(delMap);
+      await userRef.collection("meta").doc("attendance_trash").set(
+        { ids: Object.keys(savedMap), map: savedMap, updatedAt: Date.now() },
+        { merge: false }
+      );
 
-      // Pull all non-deleted cloud sessions
       const snap = await userRef.collection("attendance_sessions").get();
       let pulled = 0;
       for (const doc of snap.docs) {
         const d = doc.data() || {};
         const k = d.key || doc.id;
-        if (!k || delSet.has(k)) {
-          if (delSet.has(k)) { try { await userRef.collection("attendance_sessions").doc(doc.id).delete(); } catch (e) {} }
+        if (!k) continue;
+        const rUpd = Number(d.updatedAt) || 0;
+        const dTs = savedMap[k] || 0;
+        if (dTs && rUpd <= dTs && !protectedKeys.has(k)) {
+          try { await userRef.collection("attendance_sessions").doc(doc.id).delete(); } catch (e) {}
           continue;
         }
         const local = await idbGet("attendance", k);
-        if (!local || (Number(d.updatedAt) || 0) >= (Number(local.updatedAt) || 0)) {
+        const localUnsynced = local && (Number(local.updatedAt) || 0) > (Number(local.syncedAt) || 0);
+        if (localUnsynced) continue;
+        if (!local || rUpd >= (Number(local.updatedAt) || 0)) {
           await idbPut("attendance", {
             key: k,
             school: d.school || "sct",
@@ -1400,12 +1543,13 @@
             date: d.date || "",
             startTime: d.startTime || null,
             topic: d.topic || "",
+            locked: (typeof d.locked === "boolean") ? d.locked : isSessionPastDate(d.date || ""),
             notes: d.notes || {},
             records: d.records || {},
             timestamps: d.timestamps || {},
             autoMarked: d.autoMarked || {},
             manualLock: (local && local.manualLock) || {},
-            updatedAt: Number(d.updatedAt) || Date.now(),
+            updatedAt: rUpd || Date.now(),
             syncedAt: Date.now()
           });
           pulled++;
@@ -1436,7 +1580,7 @@
       try {
         await ensureFirebase();
         const userRef = state.db.collection("users").doc(state.user.uid);
-        await userRef.collection("meta").doc("attendance_trash").set({ ids: getDeletedAttIds(), updatedAt: Date.now() }, { merge: true });
+        const _dm = getDeletedAttMap(); await userRef.collection("meta").doc("attendance_trash").set({ ids: Object.keys(_dm), map: _dm, updatedAt: Date.now() }, { merge: false });
         for (const k of keys) {
           try { await userRef.collection("attendance_sessions").doc(k).delete(); } catch (e) {}
         }
@@ -1454,10 +1598,15 @@
       if (!state.user) { showToast("Sign in on Home screen to sync."); return; }
       for (const c of classes) {
         const ses = await getOrCreateAttSessionFor(c.id);
+        clearDeletedAttIds([ses.key]);
+        const _curDel = getDeletedAttMap();
+        await state.db.collection("users").doc(state.user.uid).collection("meta").doc("attendance_trash").set({ ids: Object.keys(_curDel), map: _curDel, updatedAt: Date.now() }, { merge: false });
+        const _nowTs = Date.now();
+        ses.updatedAt = _nowTs;
         await state.db.collection("users").doc(state.user.uid).collection("attendance_sessions").doc(ses.key).set({
           key: ses.key, school: ses.school, classId: ses.classId, className: ses.className,
-          term: ses.term, date: ses.date, startTime: ses.startTime || null,
-          topic: ses.topic || "", notes: ses.notes || {}, records: ses.records || {}, timestamps: ses.timestamps || {}, autoMarked: ses.autoMarked || {}, updatedAt: Date.now()
+          term: ses.term, date: ses.date, startTime: ses.startTime || null, locked: !!ses.locked,
+          topic: ses.topic || "", notes: ses.notes || {}, records: ses.records || {}, timestamps: ses.timestamps || {}, autoMarked: ses.autoMarked || {}, updatedAt: _nowTs
         }, { merge: true });
         ses.syncedAt = Date.now();
         await idbPut("attendance", ses);
@@ -1530,7 +1679,7 @@
       combBox.classList.remove("hidden");
       document.getElementById("hubCombChk").checked = state.combineClasses;
       document.getElementById("hubCombLabel").textContent = `Combine ${matches.length} matching sections (${base.subjectCode})`;
-      document.getElementById("hubCombTags").textContent = matches.map(m => `${m.majorYear || m.name} (${(m.students || []).length})`).join(" + ");
+      document.getElementById("hubCombTags").textContent = matches.map(m => `${classSection(m) || m.name} (${(m.students || []).length})`).join(" + ");
     } else {
       combBox.classList.add("hidden");
     }
@@ -1674,7 +1823,66 @@
     document.getElementById("btnAttPullSes").addEventListener("click", () => pullAttendanceSessionsFromCloud(false));
     document.getElementById("btnAttDelSes").addEventListener("click", deleteActiveAttSession);
     document.getElementById("btnAttSortName").addEventListener("click", () => { state.attSortBy = "name"; renderAttendanceView(); });
-    document.getElementById("btnAttSortMajor").addEventListener("click", () => { state.attSortBy = "major"; renderAttendanceView(); });
+  
+  let _attEditCtx = null;
+  function openAttEditModal(stu) {
+    const ses = state.attRecords.find(r => r.key === attKey(state.ws, stu._classId, state.activeTerm, state.attDate));
+    const cur = (ses && ses.records && ses.records[stu.id]) || "";
+    const curNote = (ses && ses.notes && ses.notes[stu.id]) || "";
+    _attEditCtx = { stu, code: cur };
+    document.getElementById("attEditTitle").textContent = stu.name;
+    document.getElementById("attEditMeta").textContent = `ID: ${stu.origId || "—"} • ${state.attDate}`;
+    document.getElementById("attEditNoteInp").value = curNote;
+    document.querySelectorAll("#attEditPills .att-pill").forEach(p => {
+      const c = p.dataset.ecode;
+      p.className = "att-pill" + (c && c === cur ? " active-" + c : (!c && !cur ? " active-P" : ""));
+    });
+    document.getElementById("attEditModal").classList.remove("hidden");
+  }
+  document.querySelectorAll("#attEditPills .att-pill").forEach(p => {
+    p.addEventListener("click", () => {
+      if (!_attEditCtx) return;
+      _attEditCtx.code = p.dataset.ecode;
+      document.querySelectorAll("#attEditPills .att-pill").forEach(b => {
+        const c = b.dataset.ecode;
+        b.className = "att-pill" + (c && c === _attEditCtx.code ? " active-" + c : (!c && !_attEditCtx.code ? " active-P" : ""));
+      });
+    });
+  });
+  document.getElementById("btnAttEditClose").addEventListener("click", () => {
+    document.getElementById("attEditModal").classList.add("hidden"); _attEditCtx = null;
+  });
+  document.getElementById("btnAttEditSave").addEventListener("click", async () => {
+    if (!_attEditCtx) return;
+    const { stu, code } = _attEditCtx;
+    const ses = await getOrCreateAttSessionFor(stu._classId);
+    if (!ses) return;
+    if (code) {
+      ses.records[stu.id] = code;
+      ses.timestamps[stu.id] = Date.now();
+      delete ses.autoMarked[stu.id];
+      ses.manualLock[stu.id] = true;
+    } else {
+      delete ses.records[stu.id];
+      delete ses.timestamps[stu.id];
+    }
+    const nv = document.getElementById("attEditNoteInp").value.trim();
+    ses.notes = ses.notes || {};
+    if (nv) ses.notes[stu.id] = nv; else delete ses.notes[stu.id];
+    await saveAttSession(ses);
+    document.getElementById("attEditModal").classList.add("hidden"); _attEditCtx = null;
+    renderAttendanceView();
+    showToast(`Updated ${stu.name}.`);
+  });
+  document.getElementById("btnAttLockQuick").addEventListener("click", () => setGroupLocked(!isGroupLocked()));
+  document.getElementById("btnAttToggleLock").addEventListener("click", () => setGroupLocked(!isGroupLocked()));
+  document.getElementById("btnAttToggleSesBox").addEventListener("click", () => {
+    const box = document.getElementById("attSesBoxBody");
+    const hidden = box.classList.toggle("hidden");
+    document.getElementById("btnAttToggleSesBox").textContent = hidden ? "Show Setup ▼" : "Hide Setup ▲";
+  });
+
+  document.getElementById("btnAttSortMajor").addEventListener("click", () => { state.attSortBy = "major"; renderAttendanceView(); });
 
     document.getElementById("recTermSel").addEventListener("change", e => { state.activeTerm = e.target.value; renderRecitationView(); });
     document.querySelectorAll(".subtab").forEach(btn => btn.addEventListener("click", () => {
@@ -1790,5 +1998,29 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {}));
   }
 </script>
+
+  <!-- MODAL: PER-STUDENT ATTENDANCE EDIT -->
+  <div id="attEditModal" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="row-between" style="margin-bottom:8px;">
+        <h3 id="attEditTitle" style="margin:0;font-size:1rem;">Edit Attendance</h3>
+        <button id="btnAttEditClose" class="btn btn-outline btn-sm" type="button">✕</button>
+      </div>
+      <div id="attEditMeta" style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;"></div>
+      <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Status</div>
+      <div id="attEditPills" class="att-pills" style="margin-bottom:12px;gap:6px;">
+        <button class="att-pill" data-ecode="P" type="button">P</button>
+        <button class="att-pill" data-ecode="L" type="button">L</button>
+        <button class="att-pill" data-ecode="LE" type="button">LE</button>
+        <button class="att-pill" data-ecode="A" type="button">A</button>
+        <button class="att-pill" data-ecode="AE" type="button">AE</button>
+        <button class="att-pill" data-ecode="" type="button" style="color:#64748b;">Clear</button>
+      </div>
+      <label class="fld" for="attEditNoteInp">Note / Excuse Slip (Optional)</label>
+      <input id="attEditNoteInp" type="text" placeholder="e.g., Medical certificate submitted" style="margin-bottom:12px;">
+      <button id="btnAttEditSave" class="btn btn-primary btn-block" type="button">Save Changes</button>
+    </div>
+  </div>
+
 </body>
 </html>
