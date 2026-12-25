@@ -289,7 +289,44 @@
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem;
     max-height: 140px; overflow-y: auto; line-height: 1.45;
   }
+
+  .search-wrap { position: relative; }
+  .search-wrap input { padding-right: 36px; }
+  .search-clear {
+    position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+    width: 24px; height: 24px; border-radius: 999px; border: 0;
+    background: #e2e8f0; color: #334155; font-size: 0.9rem; font-weight: 900;
+    display: grid; place-items: center; cursor: pointer; padding: 0; line-height: 1;
+  }
+  .zoom-row { display: flex; gap: 6px; justify-content: center; margin-bottom: 8px; }
+  .stu-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+  .modal-back {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.58); z-index: 80;
+    display: flex; align-items: flex-end; justify-content: center; padding: 0;
+  }
+  .modal-sheet {
+    background: #fff; width: 100%; max-width: 560px; max-height: 82vh; overflow-y: auto;
+    border-radius: 22px 22px 0 0; padding: 18px 16px calc(22px + var(--safe-bot));
+    box-shadow: 0 -8px 30px rgba(15,23,42,0.25);
+  }
+  .ev-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 10px; background: #f8fafc; border: 1px solid var(--line);
+    border-radius: 10px; margin-bottom: 6px;
+  }
+  .ev-date-hdr {
+    font-size: 0.72rem; font-weight: 800; color: var(--muted); text-transform: uppercase;
+    letter-spacing: 0.05em; margin: 12px 0 6px;
+  }
+  .ev-btns { display: flex; gap: 5px; align-items: center; }
+  .mini-btn {
+    border: 1px solid #cbd5e1; background: #fff; color: #0f172a;
+    border-radius: 7px; min-width: 28px; height: 28px; font-weight: 900; font-size: 0.85rem;
+    cursor: pointer; padding: 0 7px;
+  }
+  .mini-btn.del { color: #dc2626; border-color: #fca5a5; background: #fef2f2; }
 </style>
+<script src="./zxing.min.js"></script>
 </head>
 <body>
 
@@ -350,7 +387,7 @@
     </button>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      AttendScan PWA v1.0.0 • Offline-First • Demo roster pre-loaded
+      AttendScan PWA v1.0.1 • ZXing Offline Barcode Engine
     </div>
   </section>
 
@@ -421,6 +458,11 @@
             <div class="scan-frame"><div class="scan-laser"></div></div>
             <div id="attFlash" class="scan-flash"></div>
             <div class="scan-hint">Align barcode inside frame, then tap Scan</div>
+          </div>
+          <div class="zoom-row" data-zgroup="att">
+            <button class="chip active" data-zoom="1" type="button">1×</button>
+            <button class="chip" data-zoom="1.5" type="button">1.5×</button>
+            <button class="chip" data-zoom="2" type="button">2×</button>
           </div>
           <button id="btnAttScanNow" class="btn btn-ok btn-block" style="margin-bottom:8px;padding:14px;" type="button">📸 SCAN ID BARCODE</button>
         </div>
@@ -498,6 +540,11 @@
             <div id="recFlash" class="scan-flash"></div>
             <div class="scan-hint">Point at ID barcode, then tap Scan</div>
           </div>
+          <div class="zoom-row" data-zgroup="rec">
+            <button class="chip active" data-zoom="1" type="button">1×</button>
+            <button class="chip" data-zoom="1.5" type="button">1.5×</button>
+            <button class="chip" data-zoom="2" type="button">2×</button>
+          </div>
           <button id="btnRecScanNow" class="btn btn-ok btn-block" style="margin-bottom:8px;padding:14px;" type="button">📸 SCAN BARCODE (+<span id="recScanBtnPts">1</span>)</button>
         </div>
 
@@ -510,7 +557,10 @@
 
       <div class="card card-tight">
         <label class="fld" for="recManualSearch">Manual Fallback (ID or Name in Selected Class)</label>
-        <input id="recManualSearch" type="text" placeholder="Type student ID or name...">
+        <div class="search-wrap">
+          <input id="recManualSearch" type="text" placeholder="Type student ID or name...">
+          <button id="btnRecSearchClear" class="search-clear hidden" type="button" aria-label="Clear search">×</button>
+        </div>
         <div id="recManualResults" style="margin-top:8px;"></div>
       </div>
     </div>
@@ -585,6 +635,28 @@
   </section>
 
 </main>
+
+
+<div id="stuDetailModal" class="modal-back hidden" role="dialog" aria-modal="true">
+  <div class="modal-sheet">
+    <div class="row-between" style="margin-bottom:8px;">
+      <div>
+        <div id="sdName" style="font-size:1.08rem;font-weight:900;"></div>
+        <div id="sdMeta" style="font-size:0.78rem;color:var(--muted);"></div>
+      </div>
+      <button id="btnCloseStuDetail" class="btn btn-outline btn-sm" type="button">Close</button>
+    </div>
+    <div class="stat-strip" style="grid-template-columns:1fr 1fr;">
+      <div class="stat-box"><div id="sdPts" class="stat-val">0</div><div class="stat-lbl">Total Points</div></div>
+      <div class="stat-box"><div id="sdGrade" class="stat-val" style="color:var(--accent);">75</div><div class="stat-lbl">Recitation 1 Grade</div></div>
+    </div>
+    <div class="row" style="margin-bottom:8px;">
+      <button id="btnSdAdd1" class="btn btn-ok btn-sm" style="flex:1;" type="button">+1 Point Now</button>
+      <button id="btnSdClearAll" class="btn btn-outline btn-sm" style="color:#dc2626;border-color:#fca5a5;" type="button">Clear All Pts</button>
+    </div>
+    <div id="sdEventsWrap"></div>
+  </div>
+</div>
 
 <canvas id="decodeCanvas" class="hidden"></canvas>
 <div id="toast" class="hidden"></div>
@@ -673,6 +745,15 @@
       tx.onerror = () => rej(tx.error);
     });
   }
+  async function idbDelete(store, key) {
+    const db = await openDb();
+    return new Promise((res) => {
+      const tx = db.transaction(store, "readwrite");
+      tx.objectStore(store).delete(key);
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => res(false);
+    });
+  }
 
   /* ===================================================================== */
   /* 3. APP STATE                                                          */
@@ -695,6 +776,8 @@
     recFilterZero: false,
     camMode: null,    // null | 'att' | 'rec'
     camStream: null,
+    camZoom: 1,
+    detailStuId: null,
     fbReady: false,
     auth: null,
     db: null,
@@ -990,54 +1073,90 @@
     return null;
   }
 
-  async function decodeFromVideo(videoEl) {
-    if (!videoEl || !videoEl.videoWidth) return null;
+  let _zxReader = null;
+  function getZxingReader() {
+    if (_zxReader) return _zxReader;
+    if (typeof ZXing === "undefined" || !ZXing.BrowserMultiFormatReader) return null;
+    try {
+      const hints = new Map();
+      const fmts = [
+        ZXing.BarcodeFormat.CODE_128,
+        ZXing.BarcodeFormat.CODE_39,
+        ZXing.BarcodeFormat.EAN_13,
+        ZXing.BarcodeFormat.UPC_A,
+        ZXing.BarcodeFormat.ITF,
+        ZXing.BarcodeFormat.QR_CODE
+      ];
+      hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, fmts);
+      hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+      _zxReader = new ZXing.BrowserMultiFormatReader(hints);
+      return _zxReader;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function decodeCanvasWithZxing(canvas) {
+    const reader = getZxingReader();
+    if (!reader || !ZXing.HTMLCanvasElementLuminanceSource || !ZXing.HybridBinarizer || !ZXing.BinaryBitmap) return null;
+    try {
+      const src = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+      const bmp = new ZXing.BinaryBitmap(new ZXing.HybridBinarizer(src));
+      const res = reader.decodeBitmap(bmp);
+      if (res && res.getText) return String(res.getText()).trim();
+    } catch (e) {}
+    // Second pass with GlobalHistogramBinarizer for backlit screens / glare
+    try {
+      const src = new ZXing.HTMLCanvasElementLuminanceSource(canvas);
+      const bmp = new ZXing.BinaryBitmap(new ZXing.GlobalHistogramBinarizer(src));
+      const res = reader.decodeBitmap(bmp);
+      if (res && res.getText) return String(res.getText()).trim();
+    } catch (e) {}
+    return null;
+  }
+
+  function captureFrameToCanvas(videoEl, zoomFactor, useTightBand) {
     const canvas = document.getElementById("decodeCanvas");
     const vw = videoEl.videoWidth, vh = videoEl.videoHeight;
-    // Crop the central horizontal viewfinder band (matches .scan-frame)
-    const sx = Math.floor(vw * 0.05), sw = Math.floor(vw * 0.90);
-    const sy = Math.floor(vh * 0.24), sh = Math.floor(vh * 0.52);
-    const tw = Math.min(1280, sw);
-    const th = Math.max(120, Math.round((sh / sw) * tw));
+    const z = Math.max(1, Number(zoomFactor) || 1);
+    const cropW = vw / z;
+    const cropH = (useTightBand ? vh * 0.56 : vh) / z;
+    const sx = Math.max(0, Math.floor((vw - cropW) / 2));
+    const sy = Math.max(0, Math.floor((vh - cropH) / 2));
+    const sw = Math.min(vw - sx, Math.floor(cropW));
+    const sh = Math.min(vh - sy, Math.floor(cropH));
+    const maxW = 1400;
+    const scale = Math.min(1.25, maxW / sw);
+    const tw = Math.max(100, Math.round(sw * scale));
+    const th = Math.max(100, Math.round(sh * scale));
     canvas.width = tw; canvas.height = th;
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, tw, th);
+    return canvas;
+  }
 
-    // 1. Native BarcodeDetector fast-path (supports QR, Code 128, Code 39, EAN-13, UPC)
-    if ("BarcodeDetector" in window) {
-      try {
-        const det = new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "upc_a", "qr_code"] });
-        const found = await det.detect(canvas);
-        if (found && found.length && found[0].rawValue) return found[0].rawValue.trim();
-      } catch (e) {}
-    }
+  async function decodeFromVideo(videoEl) {
+    if (!videoEl || !videoEl.videoWidth) return null;
+    const z = state.camZoom || 1;
+    // Manual-tap burst: try up to 6 frames (~900ms total), stopping instantly on first valid hit
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const useTight = attempt % 2 === 0;
+      const canvas = captureFrameToCanvas(videoEl, z, useTight);
 
-    // 2. Pure-JS offline multi-scanline decoder
-    const img = ctx.getImageData(0, 0, tw, th).data;
-    const yFracs = [0.50, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
-    const biases = [0, -14, 14, -26, 26];
+      // 1. ZXing proven offline multi-format engine (Code 128, Code 39, EAN-13, UPC-A, ITF, QR)
+      const zHit = decodeCanvasWithZxing(canvas);
+      if (zHit) return zHit;
 
-    for (const yf of yFracs) {
-      const y = Math.floor(th * yf);
-      const luma = new Float32Array(tw);
-      let sum = 0;
-      for (let x = 0; x < tw; x++) {
-        const idx = (y * tw + x) * 4;
-        const lum = 0.299 * img[idx] + 0.587 * img[idx + 1] + 0.114 * img[idx + 2];
-        luma[x] = lum; sum += lum;
+      // 2. Native BarcodeDetector if available
+      if ("BarcodeDetector" in window) {
+        try {
+          const det = new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "upc_a", "qr_code"] });
+          const found = await det.detect(canvas);
+          if (found && found.length && found[0].rawValue) return String(found[0].rawValue).trim();
+        } catch (e) {}
       }
-      const mean = sum / tw;
-      for (const b of biases) {
-        const runs = getRunLengths(luma, tw, mean + b);
-        for (const rset of [runs, runs.slice().reverse()]) {
-          const c128 = decodeCode128FromRuns(rset);
-          if (c128) return c128;
-          const c39 = decodeCode39FromRuns(rset);
-          if (c39) return c39;
-          const ean = decodeEan13FromRuns(rset);
-          if (ean) return ean;
-        }
-      }
+
+      if (attempt < 5) await new Promise(r => setTimeout(r, 130));
     }
     return null;
   }
@@ -1065,7 +1184,7 @@
     const toggleBtn = document.getElementById(mode === "att" ? "btnAttToggleCam" : "btnRecToggleCam");
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: false
       });
       state.camStream = stream;
@@ -1335,9 +1454,25 @@
     const cls = getClassById(state.recClassId);
     const lockLbl = document.getElementById("recLockLabel");
     if (!cls) {
-      lockLbl.textContent = "Select a class roster first";
+      const wsName = state.ws === "icsj" ? "IC-SJ / DepEd" : "SCT-SED";
+      const hasAny = getWsClasses(state.ws).length > 0;
+      lockLbl.textContent = hasAny ? "Select a class roster first" : `No ${wsName} rosters yet`;
+      document.getElementById("recPtsBadge").textContent = `+${state.recPts} pt${state.recPts > 1 ? "s" : ""} / scan`;
+      document.getElementById("recLastLog").textContent = "No class selected";
+      document.getElementById("btnRecUndo").disabled = true;
+      document.getElementById("recManualResults").innerHTML = "";
+      document.getElementById("recFeedback").classList.add("hidden");
+      document.getElementById("recStatTotal").textContent = "0";
+      document.getElementById("recStatEarned").textContent = "0";
+      document.getElementById("recStatZero").textContent = "0";
+      document.getElementById("recTotalsBody").innerHTML = `<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:18px;">${hasAny ? "Select a class roster above to view totals." : `No ${wsName} rosters cached yet. Go Home → Pull Live Rosters while online.`}</td></tr>`;
+      document.getElementById("icsjPickerBox").classList.toggle("hidden", state.ws !== "icsj");
+      document.getElementById("recSyncTargetInfo").textContent = hasAny ? "Select a class roster and term above first." : `No ${wsName} classes available yet. Pull live rosters from the Home screen first.`;
+      document.getElementById("recSyncMeta").innerHTML = "";
+      document.getElementById("btnRecSyncNow").disabled = true;
       return;
     }
+    document.getElementById("btnRecSyncNow").disabled = false;
     const termLabel = (getTermOptions(state.ws).find(t => t.key === state.recTerm) || {}).label || state.recTerm;
     lockLbl.textContent = `Locked: ${cls.name} • ${termLabel}`;
     document.getElementById("recPtsBadge").textContent = `+${state.recPts} pt${state.recPts > 1 ? "s" : ""} / scan`;
@@ -1377,12 +1512,15 @@
     document.getElementById("recTotalsBody").innerHTML = rows.map(r => `
       <tr class="${r.pts === 0 ? "zero-flag" : ""}">
         <td>
-          <div style="font-weight:800;">${esc(r.name)}${r.pts === 0 ? '<span class="flag-badge">0 PTS</span>' : ""}</div>
+          <div class="stu-link" data-detail-sid="${esc(r.id)}" style="font-weight:800;">${esc(r.name)}${r.pts === 0 ? '<span class="flag-badge">0 PTS</span>' : ""}</div>
           <div style="font-size:0.72rem;color:var(--muted);">ID: ${esc(r.origId || "—")}</div>
         </td>
         <td class="num" style="font-weight:900;">${r.pts}${r.pts > 20 ? ' <span style="font-size:0.65rem;color:var(--ok);">CAP</span>' : ""}</td>
         <td class="num"><span class="grade-badge ${r.pts === 0 ? "zero" : (r.grade >= 90 ? "high" : "")}">${r.grade}</span></td>
       </tr>`).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:16px;">No matching students.</td></tr>`;
+    document.getElementById("recTotalsBody").querySelectorAll("[data-detail-sid]").forEach(el => {
+      el.addEventListener("click", () => openStudentDetail(el.dataset.detailSid));
+    });
 
     // Sync pane info
     const isIcsj = state.ws === "icsj";
@@ -1399,6 +1537,78 @@
       <strong>Students with points:</strong> ${earned} / ${list.length} (${zeros} flagged at 0 pts → 75)<br>
       <strong>Total scans recorded:</strong> ${(rec.events || []).length}<br>
       <strong>Status:</strong> <span style="color:${unsynced ? "var(--warn)" : "var(--ok)"};font-weight:800;">${unsynced ? "Unsynced changes pending" : (rec.syncedAt ? "Synced " + new Date(rec.syncedAt).toLocaleString() : "Ready to sync")}</span>`;
+  }
+
+
+  async function openStudentDetail(stuId) {
+    const cls = getClassById(state.recClassId);
+    const rec = await getOrCreateRecSession();
+    if (!cls || !rec) return;
+    const stu = (cls.students || []).find(s => s.id === stuId);
+    if (!stu) return;
+    state.detailStuId = stuId;
+    document.getElementById("sdName").textContent = stu.name;
+    document.getElementById("sdMeta").textContent = `ID: ${stu.origId || stu.id10 || "—"} • ${cls.name}`;
+    const totalPts = Number((rec.points || {})[stuId]) || 0;
+    document.getElementById("sdPts").textContent = totalPts;
+    document.getElementById("sdGrade").textContent = computeRecGrade(totalPts);
+
+    const evs = (rec.events || []).filter(e => e.stuId === stuId).slice().reverse();
+    const wrap = document.getElementById("sdEventsWrap");
+    if (!evs.length) {
+      wrap.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.84rem;padding:16px;">No recitation points recorded for this student yet.</div>`;
+    } else {
+      const groups = {};
+      evs.forEach(ev => {
+        const dKey = ev.at ? new Date(ev.at).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric", year: "numeric" }) : "Undated";
+        if (!groups[dKey]) groups[dKey] = [];
+        groups[dKey].push(ev);
+      });
+      wrap.innerHTML = Object.keys(groups).map(dKey => {
+        const dayTotal = groups[dKey].reduce((a, b) => a + (Number(b.pts) || 0), 0);
+        return `<div class="ev-date-hdr">${esc(dKey)} — ${dayTotal} pt${dayTotal === 1 ? "" : "s"}</div>` +
+          groups[dKey].map(ev => `
+            <div class="ev-row">
+              <div>
+                <div style="font-weight:800;font-size:0.88rem;">+${Number(ev.pts) || 0} pt${Number(ev.pts) === 1 ? "" : "s"}</div>
+                <div style="font-size:0.72rem;color:var(--muted);">${ev.at ? fmtTime(ev.at) : "Recorded"}</div>
+              </div>
+              <div class="ev-btns">
+                <button class="mini-btn" data-ev-adj="-1" data-ev-id="${esc(ev.id)}" type="button">−</button>
+                <button class="mini-btn" data-ev-adj="1" data-ev-id="${esc(ev.id)}" type="button">+</button>
+                <button class="mini-btn del" data-ev-del="${esc(ev.id)}" type="button">✕</button>
+              </div>
+            </div>`).join("");
+      }).join("");
+      wrap.querySelectorAll("[data-ev-adj]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const delta = Number(btn.dataset.evAdj);
+          const evId = btn.dataset.evId;
+          const r2 = await getOrCreateRecSession();
+          const idx = (r2.events || []).findIndex(e => e.id === evId);
+          if (idx < 0) return;
+          const nextPts = Math.max(0, (Number(r2.events[idx].pts) || 0) + delta);
+          if (nextPts === 0) r2.events.splice(idx, 1);
+          else r2.events[idx].pts = nextPts;
+          r2.points[stuId] = r2.events.filter(e => e.stuId === stuId).reduce((a, b) => a + (Number(b.pts) || 0), 0);
+          await saveRecSession(r2);
+          openStudentDetail(stuId);
+          renderRecitationView();
+        });
+      });
+      wrap.querySelectorAll("[data-ev-del]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const evId = btn.dataset.evDel;
+          const r2 = await getOrCreateRecSession();
+          r2.events = (r2.events || []).filter(e => e.id !== evId);
+          r2.points[stuId] = r2.events.filter(e => e.stuId === stuId).reduce((a, b) => a + (Number(b.pts) || 0), 0);
+          await saveRecSession(r2);
+          openStudentDetail(stuId);
+          renderRecitationView();
+        });
+      });
+    }
+    document.getElementById("stuDetailModal").classList.remove("hidden");
   }
 
   function renderRecManualSearch(cls, rec) {
@@ -1422,7 +1632,12 @@
     wrap.querySelectorAll("[data-award]").forEach(btn => {
       btn.addEventListener("click", () => {
         const s = (cls.students || []).find(x => x.id === btn.dataset.award);
-        if (s) awardRecitation(s, state.recPts, false);
+        if (s) {
+          awardRecitation(s, state.recPts, false);
+          const inp = document.getElementById("recManualSearch");
+          if (inp) { inp.value = ""; document.getElementById("btnRecSearchClear").classList.add("hidden"); }
+          document.getElementById("recManualResults").innerHTML = "";
+        }
       });
     });
   }
@@ -1486,10 +1701,12 @@
         return;
       }
       const remote = snap.data().classes;
+      if (remote.length > 0) {
+        await idbDelete("rosters", DEMO_ROSTER_SCT.id);
+      }
       for (const c of remote) {
         if (c && c.id) await idbPut("rosters", c);
       }
-      // Keep demo roster locally for easy testing
       state.rosters = await idbGetAll("rosters");
       updateAuthUi();
       showToast(`Pulled ${remote.length} class roster(s)!`);
@@ -1500,7 +1717,7 @@
 
   async function syncAttendanceToCloud() {
     const cls = getClassById(state.attClassId);
-    if (!cls) return;
+    if (!cls) { showToast("Select a class roster first."); return; }
     const ses = await getOrCreateAttSession();
     try {
       await ensureFirebase();
@@ -1533,7 +1750,7 @@
 
   async function syncRecitationToCloud() {
     const cls = getClassById(state.recClassId);
-    if (!cls) return;
+    if (!cls) { showToast("Select a class roster first."); logSync("Blocked: no class selected."); return; }
     const rec = await getOrCreateRecSession();
     if (state.ws === "icsj") {
       rec.icsjCrit = document.getElementById("icsjCritSel").value;
@@ -1569,7 +1786,7 @@
       await idbPut("recitation", rec);
       updateHubBadges();
       renderRecitationView();
-      logSync(`Synced ${cls.name} (${rec.term}) → ${Object.keys(computedGrades).length} student grade(s).`);
+      logSync(`OK → ${rec.key} (${Object.keys(computedGrades).length} student(s) pushed to Firestore).`);
       showToast("Recitation synced to Unified App!");
     } catch (err) {
       logSync("Sync error: " + (err.message || err));
@@ -1811,7 +2028,49 @@
       await awardRecitation(stu, state.recPts, true);
     });
     document.getElementById("btnRecUndo").addEventListener("click", undoLastRecScan);
-    document.getElementById("recManualSearch").addEventListener("input", () => renderRecitationView());
+    document.getElementById("recManualSearch").addEventListener("input", e => {
+      document.getElementById("btnRecSearchClear").classList.toggle("hidden", !e.target.value);
+      renderRecitationView();
+    });
+    document.getElementById("btnRecSearchClear").addEventListener("click", () => {
+      const inp = document.getElementById("recManualSearch");
+      inp.value = "";
+      document.getElementById("btnRecSearchClear").classList.add("hidden");
+      document.getElementById("recManualResults").innerHTML = "";
+      inp.focus();
+    });
+    document.querySelectorAll("[data-zoom]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const z = Number(btn.dataset.zoom) || 1;
+        state.camZoom = z;
+        document.querySelectorAll("[data-zoom]").forEach(b => b.classList.toggle("active", Number(b.dataset.zoom) === z));
+        document.getElementById("attVideo").style.transform = `scale(${z})`;
+        document.getElementById("recVideo").style.transform = `scale(${z})`;
+      });
+    });
+    document.getElementById("btnCloseStuDetail").addEventListener("click", () => {
+      document.getElementById("stuDetailModal").classList.add("hidden");
+    });
+    document.getElementById("stuDetailModal").addEventListener("click", e => {
+      if (e.target.id === "stuDetailModal") document.getElementById("stuDetailModal").classList.add("hidden");
+    });
+    document.getElementById("btnSdAdd1").addEventListener("click", async () => {
+      const cls = getClassById(state.recClassId);
+      const stu = cls && (cls.students || []).find(s => s.id === state.detailStuId);
+      if (!stu) return;
+      await awardRecitation(stu, 1, false);
+      openStudentDetail(stu.id);
+    });
+    document.getElementById("btnSdClearAll").addEventListener("click", async () => {
+      if (!state.detailStuId) return;
+      const r2 = await getOrCreateRecSession();
+      r2.events = (r2.events || []).filter(e => e.stuId !== state.detailStuId);
+      r2.points[state.detailStuId] = 0;
+      await saveRecSession(r2);
+      openStudentDetail(state.detailStuId);
+      renderRecitationView();
+      showToast("Cleared points for this student.");
+    });
     document.getElementById("thSortName").addEventListener("click", () => {
       if (state.recSortBy === "name") state.recSortDir *= -1;
       else { state.recSortBy = "name"; state.recSortDir = 1; }

@@ -1,7 +1,8 @@
-const CACHE_NAME = "attendscan-pwa-v1.0.0";
+const CACHE_NAME = "attendscan-pwa-v1.0.1";
 const PRECACHE_ASSETS = [
   "./",
   "./index.html",
+  "./zxing.min.js",
   "./manifest.json",
   "./icons/icon-192.png",
   "./icons/icon-512.png"
