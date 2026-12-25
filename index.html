@@ -276,7 +276,7 @@
     </button>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      AttendScan PWA v1.0.6 • Full 2-Way Attendance & Tombstones
+      AttendScan PWA v1.0.7 • Full 2-Way Attendance & Tombstones
     </div>
   </section>
 
@@ -1722,6 +1722,64 @@
     document.getElementById("btnOpenRec").disabled = disabled;
     updateHubBadges();
   }
+  function attLogSync(msg) {
+    const el = document.getElementById("attSyncLog");
+    if (!el) return;
+    const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    el.textContent = `[${t}] ${msg}\n` + (el.textContent === "Ready." ? "" : el.textContent);
+  }
+  const _undoStack = [];
+  const _redoStack = [];
+  let _restoringSnap = false;
+  function _makeSnap() {
+    return JSON.stringify({ att: state.attRecords || [], rec: state.recRecords || [] });
+  }
+  function _updateUndoRedoUi() {
+    const u = document.getElementById("btnGlobalUndo");
+    const r = document.getElementById("btnGlobalRedo");
+    const show = (state.screen === "att" || state.screen === "rec");
+    if (u) { u.classList.toggle("hidden", !show); u.disabled = _undoStack.length === 0; u.style.opacity = _undoStack.length ? "1" : "0.4"; }
+    if (r) { r.classList.toggle("hidden", !show); r.disabled = _redoStack.length === 0; r.style.opacity = _redoStack.length ? "1" : "0.4"; }
+  }
+  function pushUndoSnapshot() {
+    if (_restoringSnap) return;
+    _undoStack.push(_makeSnap());
+    if (_undoStack.length > 25) _undoStack.shift();
+    _redoStack.length = 0;
+    try { _updateUndoRedoUi(); } catch (e) { console.warn(e); }
+  }
+  async function applySnapshot(snapJson) {
+    _restoringSnap = true;
+    try {
+      const data = JSON.parse(snapJson);
+      state.attRecords = Array.isArray(data.att) ? data.att : [];
+      state.recRecords = Array.isArray(data.rec) ? data.rec : [];
+      await idbClear("attendance");
+      for (const a of state.attRecords) await idbPut("attendance", a);
+      await idbClear("recitation");
+      for (const r of state.recRecords) await idbPut("recitation", r);
+      updateHubBadges();
+      if (state.screen === "att") renderAttendanceView();
+      if (state.screen === "rec") renderRecitationView();
+    } finally {
+      _restoringSnap = false;
+      _updateUndoRedoUi();
+    }
+  }
+  async function performUndo() {
+    if (!_undoStack.length) return;
+    _redoStack.push(_makeSnap());
+    await applySnapshot(_undoStack.pop());
+    showToast("↩ Undid last change.");
+  }
+  async function performRedo() {
+    if (!_redoStack.length) return;
+    _undoStack.push(_makeSnap());
+    await applySnapshot(_redoStack.pop());
+    showToast("↪ Redid change.");
+  }
+
+
   async function go(screen) {
     await stopCamera();
     state.screen = screen;
@@ -1918,63 +1976,6 @@
     document.getElementById("btnAttToggleSesBox").textContent = hidden ? "Show Setup ▼" : "Hide Setup ▲";
   });
 
-
-  function attLogSync(msg) {
-    const el = document.getElementById("attSyncLog");
-    if (!el) return;
-    const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    el.textContent = `[${t}] ${msg}\n` + (el.textContent === "Ready." ? "" : el.textContent);
-  }
-  const _undoStack = [];
-  const _redoStack = [];
-  let _restoringSnap = false;
-  function _makeSnap() {
-    return JSON.stringify({ att: state.attRecords || [], rec: state.recRecords || [] });
-  }
-  function _updateUndoRedoUi() {
-    const u = document.getElementById("btnGlobalUndo");
-    const r = document.getElementById("btnGlobalRedo");
-    const show = (state.screen === "att" || state.screen === "rec");
-    if (u) { u.classList.toggle("hidden", !show); u.disabled = _undoStack.length === 0; u.style.opacity = _undoStack.length ? "1" : "0.4"; }
-    if (r) { r.classList.toggle("hidden", !show); r.disabled = _redoStack.length === 0; r.style.opacity = _redoStack.length ? "1" : "0.4"; }
-  }
-  function pushUndoSnapshot() {
-    if (_restoringSnap) return;
-    _undoStack.push(_makeSnap());
-    if (_undoStack.length > 25) _undoStack.shift();
-    _redoStack.length = 0;
-    _updateUndoRedoUi();
-  }
-  async function applySnapshot(snapJson) {
-    _restoringSnap = true;
-    try {
-      const data = JSON.parse(snapJson);
-      state.attRecords = Array.isArray(data.att) ? data.att : [];
-      state.recRecords = Array.isArray(data.rec) ? data.rec : [];
-      await idbClear("attendance");
-      for (const a of state.attRecords) await idbPut("attendance", a);
-      await idbClear("recitation");
-      for (const r of state.recRecords) await idbPut("recitation", r);
-      updateHubBadges();
-      if (state.screen === "att") renderAttendanceView();
-      if (state.screen === "rec") renderRecitationView();
-    } finally {
-      _restoringSnap = false;
-      _updateUndoRedoUi();
-    }
-  }
-  async function performUndo() {
-    if (!_undoStack.length) return;
-    _redoStack.push(_makeSnap());
-    await applySnapshot(_undoStack.pop());
-    showToast("↩ Undid last change.");
-  }
-  async function performRedo() {
-    if (!_redoStack.length) return;
-    _undoStack.push(_makeSnap());
-    await applySnapshot(_redoStack.pop());
-    showToast("↪ Redid change.");
-  }
 
   document.getElementById("btnGlobalUndo").addEventListener("click", performUndo);
   document.getElementById("btnGlobalRedo").addEventListener("click", performRedo);
