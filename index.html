@@ -276,7 +276,7 @@
     </button>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      AttendScan PWA v1.0.5 • Full 2-Way Attendance & Tombstones
+      AttendScan PWA v1.0.6 • Full 2-Way Attendance & Tombstones
     </div>
   </section>
 
@@ -596,6 +596,29 @@
 
 <canvas id="decodeCanvas" class="hidden"></canvas>
 <div id="toast" class="hidden"></div>
+
+<!-- MODAL: PER-STUDENT ATTENDANCE EDIT -->
+  <div id="attEditModal" class="modal-back hidden">
+    <div class="modal-sheet">
+      <div class="row-between" style="margin-bottom:8px;">
+        <h3 id="attEditTitle" style="margin:0;font-size:1rem;">Edit Attendance</h3>
+        <button id="btnAttEditClose" class="btn btn-outline btn-sm" type="button">✕</button>
+      </div>
+      <div id="attEditMeta" style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;"></div>
+      <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Status</div>
+      <div id="attEditPills" class="att-pills" style="margin-bottom:12px;gap:6px;">
+        <button class="att-pill" data-ecode="P" type="button">P</button>
+        <button class="att-pill" data-ecode="L" type="button">L</button>
+        <button class="att-pill" data-ecode="LE" type="button">LE</button>
+        <button class="att-pill" data-ecode="A" type="button">A</button>
+        <button class="att-pill" data-ecode="AE" type="button">AE</button>
+        <button class="att-pill" data-ecode="" type="button" style="color:#64748b;">Clear</button>
+      </div>
+      <label class="fld" for="attEditNoteInp">Note / Excuse Slip (Optional)</label>
+      <input id="attEditNoteInp" type="text" placeholder="e.g., Medical certificate submitted" style="margin-bottom:12px;">
+      <button id="btnAttEditSave" class="btn btn-primary btn-block" type="button">Save Changes</button>
+    </div>
+  </div>
 
 <script>
 (function() {
@@ -2073,29 +2096,5 @@
     window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {}));
   }
 </script>
-
-  <!-- MODAL: PER-STUDENT ATTENDANCE EDIT -->
-  <div id="attEditModal" class="modal-back hidden">
-    <div class="modal-sheet">
-      <div class="row-between" style="margin-bottom:8px;">
-        <h3 id="attEditTitle" style="margin:0;font-size:1rem;">Edit Attendance</h3>
-        <button id="btnAttEditClose" class="btn btn-outline btn-sm" type="button">✕</button>
-      </div>
-      <div id="attEditMeta" style="font-size:0.78rem;color:var(--muted);margin-bottom:10px;"></div>
-      <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Status</div>
-      <div id="attEditPills" class="att-pills" style="margin-bottom:12px;gap:6px;">
-        <button class="att-pill" data-ecode="P" type="button">P</button>
-        <button class="att-pill" data-ecode="L" type="button">L</button>
-        <button class="att-pill" data-ecode="LE" type="button">LE</button>
-        <button class="att-pill" data-ecode="A" type="button">A</button>
-        <button class="att-pill" data-ecode="AE" type="button">AE</button>
-        <button class="att-pill" data-ecode="" type="button" style="color:#64748b;">Clear</button>
-      </div>
-      <label class="fld" for="attEditNoteInp">Note / Excuse Slip (Optional)</label>
-      <input id="attEditNoteInp" type="text" placeholder="e.g., Medical certificate submitted" style="margin-bottom:12px;">
-      <button id="btnAttEditSave" class="btn btn-primary btn-block" type="button">Save Changes</button>
-    </div>
-  </div>
-
 </body>
 </html>
