@@ -1,0 +1,1874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AttendScan">
+<meta name="theme-color" content="#0f172a">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>AttendScan • Attendance &amp; Recitation</title>
+<style>
+  :root {
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --ink: #0f172a;
+    --muted: #64748b;
+    --line: #e2e8f0;
+    --accent: #7f1d1d;
+    --accent-soft: #fef2f2;
+    --accent-2: #0f172a;
+    --ok: #059669;
+    --ok-soft: #ecfdf5;
+    --warn: #d97706;
+    --warn-soft: #fffbeb;
+    --bad: #dc2626;
+    --bad-soft: #fef2f2;
+    --info: #2563eb;
+    --info-soft: #eff6ff;
+    --radius: 16px;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bot: env(safe-area-inset-bottom, 0px);
+  }
+  body.theme-icsj {
+    --accent: #1d4ed8;
+    --accent-soft: #eff6ff;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; min-height: 100%; }
+  body { padding-bottom: calc(28px + var(--safe-bot)); }
+  button, input, select { font-family: inherit; }
+  .hidden { display: none !important; }
+
+  /* Top App Bar */
+  .topbar {
+    position: sticky; top: 0; z-index: 40;
+    background: #0f172a; color: #fff;
+    padding: calc(10px + var(--safe-top)) 14px 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    box-shadow: 0 2px 10px rgba(15,23,42,0.18);
+  }
+  body.theme-sct .topbar { background: linear-gradient(135deg, #450a0a, #7f1d1d); }
+  body.theme-icsj .topbar { background: linear-gradient(135deg, #172554, #1d4ed8); }
+  .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .icon-btn {
+    background: rgba(255,255,255,0.16); color: #fff; border: 0;
+    border-radius: 10px; padding: 7px 11px; font-weight: 700; font-size: 0.85rem;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .brand-title { font-size: 0.98rem; font-weight: 800; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand-sub { font-size: 0.7rem; opacity: 0.82; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .status-pill {
+    font-size: 0.7rem; font-weight: 800; padding: 5px 9px; border-radius: 999px;
+    background: rgba(255,255,255,0.16); color: #fff; white-space: nowrap; flex-shrink: 0;
+  }
+  .status-pill.online { background: rgba(16,185,129,0.28); color: #d1fae5; }
+  .status-pill.offline { background: rgba(245,158,11,0.3); color: #fef3c7; }
+
+  .container { max-width: 560px; margin: 0 auto; padding: 14px; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px; margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(15,23,42,0.04);
+  }
+  .card-tight { padding: 12px; }
+
+  /* Launch Screen */
+  .hero {
+    text-align: center; padding: 22px 16px 18px;
+    background: linear-gradient(160deg, #0f172a 0%, #1e293b 100%);
+    color: #fff; border-radius: 20px; margin-bottom: 14px;
+  }
+  .emblem {
+    width: 68px; height: 68px; border-radius: 18px; margin: 0 auto 12px;
+    background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.22);
+    display: grid; place-items: center; font-size: 2rem;
+  }
+  .hero h1 { margin: 0; font-size: 1.4rem; letter-spacing: -0.02em; }
+  .hero p { margin: 6px 0 0; font-size: 0.85rem; opacity: 0.82; }
+
+  .ws-card {
+    display: flex; align-items: center; gap: 14px; width: 100%;
+    background: #fff; border: 2px solid var(--line); border-radius: 18px;
+    padding: 16px; margin-bottom: 12px; text-align: left; cursor: pointer;
+    transition: transform 0.1s ease, border-color 0.15s ease;
+  }
+  .ws-card:active { transform: scale(0.985); }
+  .ws-card.sct { border-left: 6px solid #7f1d1d; }
+  .ws-card.icsj { border-left: 6px solid #1d4ed8; }
+  .ws-badge {
+    width: 50px; height: 50px; border-radius: 14px; flex-shrink: 0;
+    display: grid; place-items: center; font-weight: 900; font-size: 0.9rem; color: #fff;
+  }
+  .ws-badge.sct { background: linear-gradient(135deg, #7f1d1d, #991b1b); }
+  .ws-badge.icsj { background: linear-gradient(135deg, #1e3a8a, #2563eb); }
+  .ws-title { font-weight: 800; font-size: 1.02rem; color: var(--ink); }
+  .ws-sub { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+  .ws-arrow { margin-left: auto; color: #94a3b8; font-size: 1.3rem; font-weight: 700; }
+
+  /* Workspace Hub */
+  .hub-btn {
+    display: flex; align-items: center; gap: 14px; width: 100%;
+    background: #fff; border: 1.5px solid var(--line); border-radius: 20px;
+    padding: 20px 18px; margin-bottom: 14px; text-align: left; cursor: pointer;
+    box-shadow: 0 2px 8px rgba(15,23,42,0.05);
+  }
+  .hub-btn:active { transform: scale(0.985); }
+  .hub-icon {
+    width: 54px; height: 54px; border-radius: 16px; flex-shrink: 0;
+    background: var(--accent-soft); color: var(--accent);
+    display: grid; place-items: center; font-size: 1.6rem;
+  }
+  .hub-title { font-size: 1.15rem; font-weight: 800; color: var(--ink); }
+  .hub-desc { font-size: 0.82rem; color: var(--muted); margin-top: 3px; }
+  .unsynced-pill {
+    margin-left: auto; background: var(--warn-soft); color: var(--warn);
+    border: 1px solid #fcd34d; font-size: 0.72rem; font-weight: 800;
+    padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+  }
+  .unsynced-pill.clean { background: var(--ok-soft); color: var(--ok); border-color: #a7f3d0; }
+
+  /* Form controls */
+  label.fld { display: block; font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-bottom: 5px; }
+  select, input[type="date"], input[type="text"], input[type="number"], input[type="time"] {
+    width: 100%; padding: 10px 12px; border-radius: 12px;
+    border: 1.5px solid #cbd5e1; background: #fff; color: var(--ink);
+    font-size: 0.95rem; font-weight: 600;
+  }
+  select:focus, input:focus { outline: none; border-color: var(--accent); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+
+  /* Sub-tabs */
+  .subtabs {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+    background: #e2e8f0; padding: 4px; border-radius: 14px; margin-bottom: 12px;
+  }
+  .subtab {
+    border: 0; background: transparent; color: #334155; font-weight: 800;
+    font-size: 0.85rem; padding: 9px 6px; border-radius: 10px; cursor: pointer;
+  }
+  .subtab.active { background: #fff; color: var(--accent); box-shadow: 0 1px 4px rgba(15,23,42,0.12); }
+
+  /* Buttons */
+  .btn {
+    border: 0; border-radius: 12px; padding: 11px 16px; font-weight: 800; font-size: 0.92rem;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-dark { background: #0f172a; color: #fff; }
+  .btn-ok { background: var(--ok); color: #fff; }
+  .btn-warn { background: var(--warn); color: #fff; }
+  .btn-outline { background: #fff; color: var(--ink); border: 1.5px solid #cbd5e1; }
+  .btn-sm { padding: 7px 11px; font-size: 0.78rem; border-radius: 10px; }
+  .btn-block { width: 100%; }
+
+  /* Point Chips */
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .chip {
+    border: 1.5px solid #cbd5e1; background: #fff; color: var(--ink);
+    border-radius: 999px; padding: 6px 12px; font-size: 0.82rem; font-weight: 800; cursor: pointer;
+  }
+  .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+  /* Roster Lock Banner */
+  .lock-banner {
+    background: var(--accent-soft); border: 1px solid var(--accent);
+    color: var(--accent); border-radius: 12px; padding: 8px 12px;
+    font-size: 0.8rem; font-weight: 800; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  }
+
+  /* Cutoff Timer Banner */
+  .timer-banner {
+    background: #0f172a; color: #fff; border-radius: 12px; padding: 10px 12px;
+    font-size: 0.78rem; margin-bottom: 10px; line-height: 1.4;
+  }
+  .timer-banner strong { color: #fde68a; }
+
+  /* Scanner Box */
+  .scanner-shell {
+    background: #020617; border-radius: 16px; overflow: hidden; margin-bottom: 10px;
+    position: relative; aspect-ratio: 4 / 3;
+  }
+  .scanner-shell video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scan-frame {
+    position: absolute; left: 8%; right: 8%; top: 26%; bottom: 26%;
+    border: 2.5px solid #34d399; border-radius: 12px;
+    box-shadow: 0 0 0 999px rgba(2,6,23,0.42);
+    pointer-events: none;
+  }
+  .scan-laser {
+    position: absolute; left: 4%; right: 4%; top: 50%; height: 2px;
+    background: #34d399; box-shadow: 0 0 8px #34d399;
+  }
+  .scan-flash {
+    position: absolute; inset: 0; background: rgba(16,185,129,0.45);
+    opacity: 0; pointer-events: none; transition: opacity 0.2s ease;
+  }
+  .scan-flash.show { opacity: 1; }
+  .scan-flash.err { background: rgba(220,38,38,0.5); }
+  .scan-hint {
+    position: absolute; left: 0; right: 0; bottom: 8px; text-align: center;
+    color: #fff; font-size: 0.74rem; font-weight: 700;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.9); pointer-events: none;
+  }
+
+  /* Feedback Alert */
+  .feedback {
+    border-radius: 12px; padding: 10px 12px; font-size: 0.85rem; font-weight: 700;
+    margin-bottom: 10px; border: 1px solid transparent;
+  }
+  .feedback.ok { background: var(--ok-soft); color: #065f46; border-color: #6ee7b7; }
+  .feedback.warn { background: var(--warn-soft); color: #92400e; border-color: #fcd34d; }
+  .feedback.err { background: var(--bad-soft); color: #991b1b; border-color: #fca5a5; }
+  .feedback.info { background: var(--info-soft); color: #1e40af; border-color: #93c5fd; }
+
+  /* Student Rows */
+  .stu-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 10px 0; border-bottom: 1px solid var(--line);
+  }
+  .stu-row:last-child { border-bottom: 0; }
+  .stu-name { font-weight: 800; font-size: 0.92rem; line-height: 1.25; }
+  .stu-meta { font-size: 0.74rem; color: var(--muted); margin-top: 2px; }
+  .att-pills { display: flex; gap: 4px; flex-shrink: 0; }
+  .att-pill {
+    border: 1.5px solid #cbd5e1; background: #fff; color: #334155;
+    border-radius: 8px; padding: 6px 8px; font-size: 0.74rem; font-weight: 900;
+    cursor: pointer; min-width: 34px; text-align: center;
+  }
+  .att-pill.active-P { background: #059669; color: #fff; border-color: #059669; }
+  .att-pill.active-L { background: #d97706; color: #fff; border-color: #d97706; }
+  .att-pill.active-LE { background: #0284c7; color: #fff; border-color: #0284c7; }
+  .att-pill.active-A { background: #dc2626; color: #fff; border-color: #dc2626; }
+  .att-pill.active-AE { background: #7c3aed; color: #fff; border-color: #7c3aed; }
+  .auto-tag {
+    display: inline-block; font-size: 0.62rem; font-weight: 800; padding: 1px 5px;
+    border-radius: 4px; background: #fee2e2; color: #b91c1c; margin-left: 5px; vertical-align: middle;
+  }
+
+  /* Totals Table */
+  table.totals { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+  table.totals th {
+    text-align: left; padding: 9px 6px; border-bottom: 2px solid var(--line);
+    color: var(--muted); font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.04em;
+    cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  table.totals th.num, table.totals td.num { text-align: right; }
+  table.totals td { padding: 10px 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  table.totals tr.zero-flag { background: #fffbeb; }
+  .flag-badge {
+    display: inline-block; background: #fef3c7; color: #b45309; border: 1px solid #fcd34d;
+    border-radius: 6px; font-size: 0.64rem; font-weight: 800; padding: 1px 5px; margin-left: 5px;
+  }
+  .grade-badge {
+    display: inline-block; min-width: 38px; text-align: center; padding: 3px 7px;
+    border-radius: 8px; font-weight: 900; font-size: 0.82rem; background: #f1f5f9; color: #0f172a;
+  }
+  .grade-badge.high { background: var(--ok-soft); color: #065f46; }
+  .grade-badge.zero { background: var(--bad-soft); color: #991b1b; }
+
+  /* Toast */
+  #toast {
+    position: fixed; left: 50%; bottom: calc(20px + var(--safe-bot)); transform: translateX(-50%);
+    background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 999px;
+    font-size: 0.82rem; font-weight: 700; z-index: 90;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.28); max-width: 92vw; text-align: center;
+  }
+  .stat-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .stat-box { background: #f8fafc; border: 1px solid var(--line); border-radius: 12px; padding: 8px; text-align: center; }
+  .stat-val { font-size: 1.15rem; font-weight: 900; }
+  .stat-lbl { font-size: 0.67rem; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .log-box {
+    background: #0f172a; color: #e2e8f0; border-radius: 12px; padding: 10px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.72rem;
+    max-height: 140px; overflow-y: auto; line-height: 1.45;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-left">
+    <button id="btnNavBack" class="icon-btn hidden" type="button">← Back</button>
+    <div style="min-width:0;">
+      <div id="hdrTitle" class="brand-title">AttendScan</div>
+      <div id="hdrSub" class="brand-sub">Offline Attendance &amp; Recitation</div>
+    </div>
+  </div>
+  <div id="netPill" class="status-pill">Checking...</div>
+</header>
+
+<main class="container">
+
+  <!-- SCREEN 1: LAUNCH / WORKSPACE PICKER -->
+  <section id="scrLaunch">
+    <div class="hero">
+      <div class="emblem">🎓</div>
+      <h1>AttendScan</h1>
+      <p>Siena College Tigaon &amp; Instituto de Caceres – San Jose</p>
+    </div>
+
+    <div class="card card-tight">
+      <div class="row-between" style="margin-bottom:8px;">
+        <div>
+          <div style="font-size:0.78rem;font-weight:800;color:var(--muted);">CLOUD ACCOUNT (FIREBASE)</div>
+          <div id="authLine" style="font-size:0.88rem;font-weight:700;">Not signed in (offline mode active)</div>
+        </div>
+        <div class="row">
+          <button id="btnSignIn" class="btn btn-dark btn-sm" type="button">Sign In</button>
+          <button id="btnSignOut" class="btn btn-outline btn-sm hidden" type="button">Sign Out</button>
+        </div>
+      </div>
+      <div class="row">
+        <button id="btnPullRosters" class="btn btn-outline btn-sm" style="flex:1;" type="button">↻ Pull Live Rosters</button>
+        <div id="rosterCountTxt" style="font-size:0.76rem;color:var(--muted);font-weight:700;"></div>
+      </div>
+    </div>
+
+    <button class="ws-card sct" data-ws="sct" type="button">
+      <div class="ws-badge sct">SCT</div>
+      <div>
+        <div class="ws-title">SCT-SED Workspace</div>
+        <div class="ws-sub">Siena College Tigaon, Inc. • College Classes</div>
+      </div>
+      <div class="ws-arrow">›</div>
+    </button>
+
+    <button class="ws-card icsj" data-ws="icsj" type="button">
+      <div class="ws-badge icsj">IC-SJ</div>
+      <div>
+        <div class="ws-title">IC-SJ / DepEd Workspace</div>
+        <div class="ws-sub">Instituto de Caceres – San Jose • JHS / SHS</div>
+      </div>
+      <div class="ws-arrow">›</div>
+    </button>
+
+    <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
+      AttendScan PWA v1.0.0 • Offline-First • Demo roster pre-loaded
+    </div>
+  </section>
+
+  <!-- SCREEN 2: WORKSPACE HUB -->
+  <section id="scrHub" class="hidden">
+    <div class="card card-tight" style="text-align:center;">
+      <div id="hubSchoolName" style="font-weight:900;font-size:1.02rem;color:var(--accent);"></div>
+      <div id="hubSchoolSub" style="font-size:0.76rem;color:var(--muted);margin-top:2px;">Choose an activity below</div>
+    </div>
+
+    <button id="btnOpenAtt" class="hub-btn" type="button">
+      <div class="hub-icon">✅</div>
+      <div>
+        <div class="hub-title">Attendance</div>
+        <div class="hub-desc">Manual roll call, barcode ID scan &amp; 15/30-min auto timer</div>
+      </div>
+      <span id="badgeAttUnsynced" class="unsynced-pill clean">Synced</span>
+    </button>
+
+    <button id="btnOpenRec" class="hub-btn" type="button">
+      <div class="hub-icon">🎤</div>
+      <div>
+        <div class="hub-title">Recitation</div>
+        <div class="hub-desc">Barcode ID points, term totals &amp; gradebook sync</div>
+      </div>
+      <span id="badgeRecUnsynced" class="unsynced-pill clean">Synced</span>
+    </button>
+
+    <button id="btnSwitchWs" class="btn btn-outline btn-block" type="button">⇄ Switch Workspace</button>
+  </section>
+
+  <!-- SCREEN 3: ATTENDANCE -->
+  <section id="scrAtt" class="hidden">
+    <div class="card card-tight">
+      <div style="margin-bottom:10px;">
+        <label class="fld" for="attClassSel">Class Roster</label>
+        <select id="attClassSel"></select>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="fld" for="attTermSel">Term / Period</label>
+          <select id="attTermSel"></select>
+        </div>
+        <div>
+          <label class="fld" for="attDateInp">Date</label>
+          <input id="attDateInp" type="date">
+        </div>
+      </div>
+    </div>
+
+    <div id="attContent" class="hidden">
+      <div id="attTimerBanner" class="timer-banner">
+        <strong>Timer ready:</strong> First scan or manual check-in starts the clock (0–15m Present • 16–30m Late • 31m+ Auto-Absent).
+      </div>
+
+      <div class="card card-tight">
+        <div class="row-between" style="margin-bottom:8px;">
+          <div style="font-weight:800;font-size:0.9rem;">📷 Barcode ID Check-In</div>
+          <button id="btnAttToggleCam" class="btn btn-primary btn-sm" type="button">Activate Scanner</button>
+        </div>
+        <div id="attCamArea" class="hidden">
+          <div class="lock-banner">
+            <span id="attLockLabel">Locked to class</span>
+            <span>Manual Scan</span>
+          </div>
+          <div class="scanner-shell">
+            <video id="attVideo" playsinline muted autoplay></video>
+            <div class="scan-frame"><div class="scan-laser"></div></div>
+            <div id="attFlash" class="scan-flash"></div>
+            <div class="scan-hint">Align barcode inside frame, then tap Scan</div>
+          </div>
+          <button id="btnAttScanNow" class="btn btn-ok btn-block" style="margin-bottom:8px;padding:14px;" type="button">📸 SCAN ID BARCODE</button>
+        </div>
+        <div id="attFeedback" class="feedback hidden"></div>
+        <div class="row">
+          <button id="btnAttMarkAllP" class="btn btn-outline btn-sm" style="flex:1;" type="button">✓ Mark All Present</button>
+          <button id="btnAttEditStart" class="btn btn-outline btn-sm" type="button">⏱ Start Time</button>
+          <button id="btnAttUndoAuto" class="btn btn-outline btn-sm hidden" type="button">↺ Undo Auto-A</button>
+        </div>
+      </div>
+
+      <div class="stat-strip">
+        <div class="stat-box"><div id="attStatP" class="stat-val" style="color:var(--ok);">0</div><div class="stat-lbl">Present</div></div>
+        <div class="stat-box"><div id="attStatL" class="stat-val" style="color:var(--warn);">0</div><div class="stat-lbl">Late / LE</div></div>
+        <div class="stat-box"><div id="attStatA" class="stat-val" style="color:var(--bad);">0</div><div class="stat-lbl">Absent / AE</div></div>
+      </div>
+
+      <div class="card card-tight">
+        <div class="row-between" style="margin-bottom:6px;">
+          <div style="font-weight:800;font-size:0.9rem;">Roll Call List</div>
+          <div id="attSyncStatus" style="font-size:0.74rem;font-weight:800;color:var(--muted);"></div>
+        </div>
+        <div id="attRosterList"></div>
+      </div>
+
+      <div class="card card-tight">
+        <button id="btnAttSyncNow" class="btn btn-dark btn-block" type="button">☁ Sync Attendance to Unified App</button>
+        <div id="attSyncMsg" style="font-size:0.74rem;color:var(--muted);text-align:center;margin-top:6px;"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 4: RECITATION -->
+  <section id="scrRec" class="hidden">
+    <div class="card card-tight">
+      <div class="grid-2" style="grid-template-columns: 1.5fr 1fr;">
+        <div>
+          <label class="fld" for="recClassSel">Class Roster (Required)</label>
+          <select id="recClassSel"></select>
+        </div>
+        <div>
+          <label class="fld" for="recTermSel">Term / Period</label>
+          <select id="recTermSel"></select>
+        </div>
+      </div>
+    </div>
+
+    <div class="subtabs">
+      <button class="subtab active" data-rectab="scan" type="button">📷 Scan</button>
+      <button class="subtab" data-rectab="totals" type="button">📊 Totals</button>
+      <button class="subtab" data-rectab="sync" type="button">☁ Sync</button>
+    </div>
+
+    <!-- RECITATION SUB-TAB 1: SCAN -->
+    <div id="recPaneScan">
+      <div class="lock-banner">
+        <span id="recLockLabel">Select a class roster first</span>
+        <span id="recPtsBadge">+1 pt / scan</span>
+      </div>
+
+      <div class="card card-tight">
+        <div style="font-size:0.72rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Points Per Scan</div>
+        <div class="chips" style="margin-bottom:10px;">
+          <button class="chip active" data-pts="1" type="button">+1</button>
+          <button class="chip" data-pts="2" type="button">+2</button>
+          <button class="chip" data-pts="3" type="button">+3</button>
+          <input id="recCustomPts" type="number" min="1" max="20" placeholder="Custom" style="width:92px;padding:6px 9px;font-size:0.82rem;border-radius:999px;">
+        </div>
+
+        <button id="btnRecToggleCam" class="btn btn-primary btn-block" style="margin-bottom:8px;" type="button">📷 Activate Scanner</button>
+        <div id="recCamArea" class="hidden">
+          <div class="scanner-shell">
+            <video id="recVideo" playsinline muted autoplay></video>
+            <div class="scan-frame"><div class="scan-laser"></div></div>
+            <div id="recFlash" class="scan-flash"></div>
+            <div class="scan-hint">Point at ID barcode, then tap Scan</div>
+          </div>
+          <button id="btnRecScanNow" class="btn btn-ok btn-block" style="margin-bottom:8px;padding:14px;" type="button">📸 SCAN BARCODE (+<span id="recScanBtnPts">1</span>)</button>
+        </div>
+
+        <div id="recFeedback" class="feedback hidden"></div>
+        <div class="row-between">
+          <button id="btnRecUndo" class="btn btn-outline btn-sm" disabled type="button">↺ Undo Last Scan</button>
+          <span id="recLastLog" style="font-size:0.74rem;color:var(--muted);font-weight:700;"></span>
+        </div>
+      </div>
+
+      <div class="card card-tight">
+        <label class="fld" for="recManualSearch">Manual Fallback (ID or Name in Selected Class)</label>
+        <input id="recManualSearch" type="text" placeholder="Type student ID or name...">
+        <div id="recManualResults" style="margin-top:8px;"></div>
+      </div>
+    </div>
+
+    <!-- RECITATION SUB-TAB 2: TOTALS -->
+    <div id="recPaneTotals" class="hidden">
+      <div class="stat-strip">
+        <div class="stat-box"><div id="recStatTotal" class="stat-val">0</div><div class="stat-lbl">Students</div></div>
+        <div class="stat-box"><div id="recStatEarned" class="stat-val" style="color:var(--ok);">0</div><div class="stat-lbl">With Points</div></div>
+        <div class="stat-box"><div id="recStatZero" class="stat-val" style="color:var(--bad);">0</div><div class="stat-lbl">0 Pts Flag</div></div>
+      </div>
+
+      <div class="card card-tight">
+        <div class="row-between" style="margin-bottom:8px;">
+          <div style="font-size:0.74rem;color:var(--muted);font-weight:700;">Rule: 0 = 75 • 1–20 = pts + 80 • &gt;20 = 100</div>
+          <button id="btnRecFilterZero" class="chip" type="button">Flagged (0 pts)</button>
+        </div>
+        <table class="totals">
+          <thead>
+            <tr>
+              <th id="thSortName">Student Name <span id="sortIndName">▲</span></th>
+              <th id="thSortPts" class="num">Points <span id="sortIndPts"></span></th>
+              <th class="num">Grade</th>
+            </tr>
+          </thead>
+          <tbody id="recTotalsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- RECITATION SUB-TAB 3: SYNC -->
+    <div id="recPaneSync" class="hidden">
+      <div class="card">
+        <div style="font-weight:800;font-size:0.98rem;margin-bottom:4px;">Sync Recitation to Gradebook</div>
+        <div id="recSyncTargetInfo" style="font-size:0.8rem;color:var(--muted);margin-bottom:12px;"></div>
+
+        <div id="icsjPickerBox" class="hidden" style="background:var(--accent-soft);border:1px solid #bfdbfe;border-radius:12px;padding:12px;margin-bottom:12px;">
+          <div style="font-size:0.74rem;font-weight:800;color:#1e40af;margin-bottom:8px;text-transform:uppercase;">IC-SJ Target Column Picker</div>
+          <div class="grid-2">
+            <div>
+              <label class="fld" for="icsjCritSel">Criterion</label>
+              <select id="icsjCritSel">
+                <option value="ptAff">PT Affective</option>
+                <option value="ptBeh">PT Behavioral</option>
+                <option value="ptCog">PT Cognitive</option>
+                <option value="wwAff">WW Affective</option>
+                <option value="wwCog">WW Cognitive</option>
+              </select>
+            </div>
+            <div>
+              <label class="fld" for="icsjColSel">Column #</label>
+              <select id="icsjColSel">
+                <option value="0">Column 1</option>
+                <option value="1">Column 2</option>
+                <option value="2">Column 3</option>
+                <option value="3">Column 4</option>
+                <option value="4">Column 5</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div id="recSyncMeta" style="font-size:0.82rem;line-height:1.5;margin-bottom:12px;"></div>
+        <button id="btnRecSyncNow" class="btn btn-dark btn-block" type="button">☁ Record &amp; Sync to Unified App</button>
+      </div>
+
+      <div class="card card-tight">
+        <div style="font-size:0.74rem;font-weight:800;color:var(--muted);text-transform:uppercase;margin-bottom:6px;">Sync Log</div>
+        <div id="syncLogBox" class="log-box">Ready.</div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<canvas id="decodeCanvas" class="hidden"></canvas>
+<div id="toast" class="hidden"></div>
+
+<script>
+(function() {
+  "use strict";
+
+  /* ===================================================================== */
+  /* 1. CONFIG & DEMO DATA (exact match to Unified App v3.10.6)            */
+  /* ===================================================================== */
+  const FB_CONFIG = {
+    apiKey: "AIzaSyDKFKQVdbl__0uYTAx4NjYx9T1bnssVZjQ",
+    authDomain: "zipscan-sync.firebaseapp.com",
+    projectId: "zipscan-sync",
+    storageBucket: "zipscan-sync.firebasestorage.app",
+    messagingSenderId: "471963084127",
+    appId: "1:471963084127:web:7a4170fa1b6f39405742ea"
+  };
+  const FB_VER = "10.14.1";
+
+  const DEMO_ROSTER_SCT = {
+    id: "demo_sct_bse_sample1",
+    school: "sct",
+    schoolName: "SIENA COLLEGE TIGAON, INC.",
+    subjectCode: "DEMO",
+    name: "DEMO (BSE-Sample1)",
+    sectionLabel: "COURSE / MAJOR",
+    schoolYear: "2026-2027",
+    semester: "2nd Semester",
+    isDemo: true,
+    students: [
+      { id: "stu_demo_1", name: "Abella, Marco L.", origId: "0202610401", id10: "0202610401", lrn12: "0202610401", gender: "Male" },
+      { id: "stu_demo_2", name: "Borromeo, Clarisse A.", origId: "0202610402", id10: "0202610402", lrn12: "0202610402", gender: "Female" },
+      { id: "stu_demo_3", name: "Dela Cruz, Juan Pedro B.", origId: "0202610403", id10: "0202610403", lrn12: "0202610403", gender: "Male" },
+      { id: "stu_demo_4", name: "Ecemo, Mecuum D.", origId: "2026001234", id10: "2026001234", lrn12: "2026001234", gender: "Male" },
+      { id: "stu_demo_5", name: "Mendoza, Trisha Mae V.", origId: "0202610404", id10: "0202610404", lrn12: "0202610404", gender: "Female" },
+      { id: "stu_demo_6", name: "Villanueva, Joshua R.", origId: "0202610405", id10: "0202610405", lrn12: "0202610405", gender: "Male" }
+    ]
+  };
+
+  /* ===================================================================== */
+  /* 2. OFFLINE INDEXEDDB STORAGE                                          */
+  /* ===================================================================== */
+  const DB_NAME = "AttendScanDB_v1";
+  let _dbPromise = null;
+  function openDb() {
+    if (_dbPromise) return _dbPromise;
+    _dbPromise = new Promise((resolve, reject) => {
+      const req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains("rosters")) db.createObjectStore("rosters", { keyPath: "id" });
+        if (!db.objectStoreNames.contains("attendance")) db.createObjectStore("attendance", { keyPath: "key" });
+        if (!db.objectStoreNames.contains("recitation")) db.createObjectStore("recitation", { keyPath: "key" });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+    return _dbPromise;
+  }
+  async function idbGetAll(store) {
+    const db = await openDb();
+    return new Promise((res) => {
+      const tx = db.transaction(store, "readonly");
+      const req = tx.objectStore(store).getAll();
+      req.onsuccess = () => res(req.result || []);
+      req.onerror = () => res([]);
+    });
+  }
+  async function idbGet(store, key) {
+    const db = await openDb();
+    return new Promise((res) => {
+      const tx = db.transaction(store, "readonly");
+      const req = tx.objectStore(store).get(key);
+      req.onsuccess = () => res(req.result || null);
+      req.onerror = () => res(null);
+    });
+  }
+  async function idbPut(store, val) {
+    const db = await openDb();
+    return new Promise((res, rej) => {
+      const tx = db.transaction(store, "readwrite");
+      tx.objectStore(store).put(val);
+      tx.oncomplete = () => res(true);
+      tx.onerror = () => rej(tx.error);
+    });
+  }
+
+  /* ===================================================================== */
+  /* 3. APP STATE                                                          */
+  /* ===================================================================== */
+  const state = {
+    screen: "launch", // launch | hub | att | rec
+    ws: null,         // sct | icsj
+    rosters: [],
+    attRecords: [],
+    recRecords: [],
+    attClassId: "",
+    attTerm: "",
+    attDate: todayIso(),
+    recClassId: "",
+    recTerm: "",
+    recTab: "scan",
+    recPts: 1,
+    recSortBy: "name",
+    recSortDir: 1,
+    recFilterZero: false,
+    camMode: null,    // null | 'att' | 'rec'
+    camStream: null,
+    fbReady: false,
+    auth: null,
+    db: null,
+    user: null
+  };
+
+  function todayIso() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function fmtTime(ts) {
+    if (!ts) return "";
+    return new Date(ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  }
+  function computeRecGrade(pts) {
+    const n = Number(pts) || 0;
+    if (n <= 0) return 75;
+    return Math.min(100, n + 80);
+  }
+  function getTermOptions(ws) {
+    if (ws === "icsj") return [
+      { key: "0", label: "Term 1" },
+      { key: "1", label: "Term 2" },
+      { key: "2", label: "Term 3" }
+    ];
+    return [
+      { key: "prelim", label: "Prelim" },
+      { key: "midterm", label: "Midterm" },
+      { key: "final", label: "Final" }
+    ];
+  }
+  function getClassById(id) {
+    return state.rosters.find(c => c.id === id) || null;
+  }
+  function getWsClasses(ws) {
+    return state.rosters.filter(c => (c.school || "sct") === ws);
+  }
+  function attKey(ws, classId, term, date) { return `${ws}__${classId}__${term}__${date}`; }
+  function recKey(ws, classId, term) { return `${ws}__${classId}__${term}`; }
+
+  /* Audio feedback (works offline on iPhone Safari) */
+  let _audioCtx = null;
+  function beep(type) {
+    try {
+      if (!_audioCtx) _audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (_audioCtx.state === "suspended") _audioCtx.resume();
+      const osc = _audioCtx.createOscillator();
+      const gain = _audioCtx.createGain();
+      osc.connect(gain); gain.connect(_audioCtx.destination);
+      if (type === "ok") {
+        osc.frequency.setValueAtTime(880, _audioCtx.currentTime);
+        osc.frequency.setValueAtTime(1180, _audioCtx.currentTime + 0.06);
+        gain.gain.setValueAtTime(0.18, _audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, _audioCtx.currentTime + 0.16);
+        osc.start(); osc.stop(_audioCtx.currentTime + 0.17);
+      } else {
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(240, _audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.15, _audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, _audioCtx.currentTime + 0.22);
+        osc.start(); osc.stop(_audioCtx.currentTime + 0.23);
+      }
+    } catch (e) {}
+  }
+
+  let _toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg; el.classList.remove("hidden");
+    clearTimeout(_toastTimer);
+    _toastTimer = setTimeout(() => el.classList.add("hidden"), 2600);
+  }
+  function logSync(msg) {
+    const box = document.getElementById("syncLogBox");
+    if (!box) return;
+    const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    box.innerHTML = `<div><span style="color:#94a3b8;">[${t}]</span> ${esc(msg)}</div>` + box.innerHTML;
+  }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  /* ===================================================================== */
+  /* 4. PURE-JS OFFLINE MULTI-FORMAT BARCODE DECODER                       */
+  /*    Supports: Code 128 (A/B/C), Code 39, EAN-13 / UPC-A                */
+  /*    + Native BarcodeDetector fast-path when browser supports it        */
+  /* ===================================================================== */
+  const C128_PAT = [
+    "212222","222122","222221","121223","121322","131222","122213","122312","132212","221213",
+    "221312","231212","112232","122132","122231","113222","123122","123221","223211","221132",
+    "221231","213212","223112","312131","311222","321122","321221","312212","322112","322211",
+    "212123","212321","232121","111323","131123","131321","112313","132113","132311","211313",
+    "231113","231311","112133","112331","132131","113123","113321","133121","313121","211331",
+    "231131","213113","213311","213131","311123","311321","331121","312113","312311","332111",
+    "314111","221411","431111","111224","111422","121124","121421","141122","141221","112214",
+    "112412","122114","122411","142112","142211","241211","221114","413111","241112","134111",
+    "111242","121142","121241","114212","124112","124211","411212","421112","421211","212141",
+    "214121","412121","111143","111341","131141","114113","114311","411113","411311","113141",
+    "114131","311141","411131","211412","211214","211232","2331112"
+  ];
+  const C128_NUM = C128_PAT.map(p => p.split("").map(Number));
+  const C39_TABLE = {
+    "111221211":"0","211211112":"1","112211112":"2","212211111":"3","111221112":"4",
+    "211221111":"5","112221111":"6","111211212":"7","211211211":"8","112211211":"9",
+    "211112112":"A","112112112":"B","212112111":"C","111122112":"D","211122111":"E",
+    "112122111":"F","111112212":"G","211112211":"H","112112211":"I","111122211":"J",
+    "211111122":"K","112111122":"L","212111121":"M","111121122":"N","211121121":"O",
+    "112121121":"P","111111222":"Q","211111221":"R","112111221":"S","111121221":"T",
+    "221111112":"U","122111112":"V","222111111":"W","121121112":"X","221121111":"Y",
+    "122121111":"Z","121111212":"-","221111211":".","122111211":" ","121212111":"$",
+    "121211121":"/","121112121":"+","111212121":"%","121121211":"*"
+  };
+
+  const EAN_L = { "3211":0,"2221":1,"2122":2,"1411":3,"1132":4,"1231":5,"1114":6,"1312":7,"1213":8,"3112":9 };
+  const EAN_G = { "1123":0,"1222":1,"2212":2,"1141":3,"2311":4,"1321":5,"4111":6,"2131":7,"3121":8,"2113":9 };
+  const EAN_PARITY = {
+    "LLLLLL":0,"LLGLGG":1,"LLGGLG":2,"LLGGGL":3,"LGLLGG":4,
+    "LGGLLG":5,"LGGGLL":6,"LGLGLG":7,"LGLGGL":8,"LGGLGL":9
+  };
+
+  function getRunLengths(luma, w, thresh) {
+    const bin = new Uint8Array(w);
+    for (let i = 0; i < w; i++) bin[i] = luma[i] < thresh ? 1 : 0; // 1 = dark bar
+    const runs = [];
+    let cur = bin[0], len = 1;
+    for (let i = 1; i < w; i++) {
+      if (bin[i] === cur) len++;
+      else { runs.push({ isBar: cur === 1, len }); cur = bin[i]; len = 1; }
+    }
+    runs.push({ isBar: cur === 1, len });
+    return runs;
+  }
+
+  function matchC128(slice, count, isStop) {
+    let sum = 0;
+    for (let i = 0; i < count; i++) sum += slice[i];
+    const unit = sum / (isStop ? 13 : 11);
+    if (unit <= 0) return -1;
+    let best = -1, bestErr = isStop ? 0.24 : 0.55;
+    const startIdx = isStop ? 106 : 0;
+    const endIdx = isStop ? 106 : 105;
+    for (let v = startIdx; v <= endIdx; v++) {
+      const pat = C128_NUM[v];
+      let err = 0;
+      for (let i = 0; i < count; i++) {
+        err += Math.abs(slice[i] / unit - pat[i]);
+      }
+      const normErr = err / count;
+      if (normErr < bestErr) { bestErr = normErr; best = v; }
+    }
+    return best;
+  }
+
+  function decodeCode128FromRuns(runs) {
+    const n = runs.length;
+    for (let i = 0; i < n - 18; i++) {
+      if (!runs[i].isBar) continue;
+      const startSlice = [];
+      for (let k = 0; k < 6; k++) startSlice.push(runs[i + k].len);
+      const startVal = matchC128(startSlice, 6, false);
+      if (startVal !== 103 && startVal !== 104 && startVal !== 105) continue;
+
+      const vals = [startVal];
+      let pos = i + 6;
+      let ok = false;
+      while (pos + 6 <= n) {
+        if (pos + 7 <= n && vals.length >= 3) {
+          const stopSlice = [];
+          for (let k = 0; k < 7; k++) stopSlice.push(runs[pos + k].len);
+          if (matchC128(stopSlice, 7, true) === 106) { ok = true; break; }
+        }
+        const s = [];
+        for (let k = 0; k < 6; k++) s.push(runs[pos + k].len);
+        const v = matchC128(s, 6, false);
+        if (v < 0 || v > 105) break;
+        vals.push(v);
+        pos += 6;
+      }
+      if (!ok || vals.length < 3) continue;
+
+      // Verify mod-103 checksum
+      const checkVal = vals[vals.length - 1];
+      let sum = vals[0];
+      for (let j = 1; j < vals.length - 1; j++) sum += vals[j] * j;
+      if ((sum % 103) !== checkVal) continue;
+
+      let mode = startVal === 103 ? "A" : (startVal === 105 ? "C" : "B");
+      let out = "";
+      for (let j = 1; j < vals.length - 1; j++) {
+        const v = vals[j];
+        if (mode === "C") {
+          if (v === 100) mode = "B";
+          else if (v === 101) mode = "A";
+          else if (v < 100) out += String(v).padStart(2, "0");
+        } else if (mode === "B") {
+          if (v === 99) mode = "C";
+          else if (v === 101) mode = "A";
+          else if (v < 96) out += String.fromCharCode(v + 32);
+        } else {
+          if (v === 99) mode = "C";
+          else if (v === 100) mode = "B";
+          else if (v < 64) out += String.fromCharCode(v + 32);
+        }
+      }
+      if (out.length >= 2) return out.trim();
+    }
+    return null;
+  }
+
+  function decodeCode39FromRuns(runs) {
+    // 9 elements per character + 1 narrow space between chars
+    const chars = [];
+    let i = 0;
+    while (i + 9 <= runs.length) {
+      if (!runs[i].isBar) { i++; continue; }
+      const lens = [];
+      for (let k = 0; k < 9; k++) lens.push(runs[i + k].len);
+      const sorted = lens.slice().sort((a, b) => a - b);
+      const thresh = (sorted[5] + sorted[6]) / 2;
+      const key = lens.map(v => (v > thresh ? "2" : "1")).join("");
+      const ch = C39_TABLE[key];
+      if (!ch) {
+        if (chars.length > 0) chars.length = 0;
+        i += 1; continue;
+      }
+      if (chars.length === 0) {
+        if (ch !== "*") { i += 1; continue; }
+        chars.push(ch); i += 10;
+      } else {
+        chars.push(ch); i += 10;
+        if (ch === "*") {
+          const inner = chars.slice(1, -1).join("");
+          if (inner.length >= 2) return inner;
+          chars.length = 0;
+        }
+      }
+    }
+    return null;
+  }
+
+  function matchEanDigit(lens, table) {
+    const sum = lens[0] + lens[1] + lens[2] + lens[3];
+    const unit = sum / 7;
+    if (unit <= 0) return -1;
+    let best = -1, bestErr = 0.52;
+    for (const pat in table) {
+      let err = 0;
+      for (let k = 0; k < 4; k++) err += Math.abs(lens[k] / unit - Number(pat[k]));
+      if (err / 4 < bestErr) { bestErr = err / 4; best = table[pat]; }
+    }
+    return best;
+  }
+
+  function decodeEan13FromRuns(runs) {
+    // 59 elements: 3 start + 24 left + 5 center + 24 right + 3 end
+    for (let i = 0; i <= runs.length - 59; i++) {
+      if (!runs[i].isBar) continue;
+      const unit = (runs[i].len + runs[i + 1].len + runs[i + 2].len) / 3;
+      if (unit <= 0) continue;
+      if (Math.abs(runs[i].len / unit - 1) > 0.45 || Math.abs(runs[i + 2].len / unit - 1) > 0.45) continue;
+      let parity = "";
+      const digits = [];
+      let valid = true;
+      for (let d = 0; d < 6; d++) {
+        const p = i + 3 + d * 4;
+        const lens = [runs[p].len, runs[p+1].len, runs[p+2].len, runs[p+3].len];
+        const lv = matchEanDigit(lens, EAN_L);
+        const gv = matchEanDigit(lens, EAN_G);
+        if (true) {
+          if (lv >= 0) { digits.push(lv); parity += "L"; }
+          else if (gv >= 0) { digits.push(gv); parity += "G"; }
+          else { valid = false; break; }
+        }
+      }
+      if (!valid || !(parity in EAN_PARITY)) continue;
+      const first = EAN_PARITY[parity];
+      for (let d = 0; d < 6; d++) {
+        const p = i + 32 + d * 4;
+        const lens = [runs[p].len, runs[p+1].len, runs[p+2].len, runs[p+3].len];
+        const rv = matchEanDigit(lens, EAN_L);
+        if (rv < 0) { valid = false; break; }
+        digits.push(rv);
+      }
+      if (!valid) continue;
+      const full = [first, ...digits];
+      let sum = 0;
+      for (let j = 0; j < 12; j++) sum += full[j] * (j % 2 === 0 ? 1 : 3);
+      if (((10 - (sum % 10)) % 10) === full[12]) {
+        const str = full.join("");
+        return str.startsWith("0") ? str.slice(1) : str;
+      }
+    }
+    return null;
+  }
+
+  async function decodeFromVideo(videoEl) {
+    if (!videoEl || !videoEl.videoWidth) return null;
+    const canvas = document.getElementById("decodeCanvas");
+    const vw = videoEl.videoWidth, vh = videoEl.videoHeight;
+    // Crop the central horizontal viewfinder band (matches .scan-frame)
+    const sx = Math.floor(vw * 0.05), sw = Math.floor(vw * 0.90);
+    const sy = Math.floor(vh * 0.24), sh = Math.floor(vh * 0.52);
+    const tw = Math.min(1280, sw);
+    const th = Math.max(120, Math.round((sh / sw) * tw));
+    canvas.width = tw; canvas.height = th;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(videoEl, sx, sy, sw, sh, 0, 0, tw, th);
+
+    // 1. Native BarcodeDetector fast-path (supports QR, Code 128, Code 39, EAN-13, UPC)
+    if ("BarcodeDetector" in window) {
+      try {
+        const det = new BarcodeDetector({ formats: ["code_128", "code_39", "ean_13", "upc_a", "qr_code"] });
+        const found = await det.detect(canvas);
+        if (found && found.length && found[0].rawValue) return found[0].rawValue.trim();
+      } catch (e) {}
+    }
+
+    // 2. Pure-JS offline multi-scanline decoder
+    const img = ctx.getImageData(0, 0, tw, th).data;
+    const yFracs = [0.50, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
+    const biases = [0, -14, 14, -26, 26];
+
+    for (const yf of yFracs) {
+      const y = Math.floor(th * yf);
+      const luma = new Float32Array(tw);
+      let sum = 0;
+      for (let x = 0; x < tw; x++) {
+        const idx = (y * tw + x) * 4;
+        const lum = 0.299 * img[idx] + 0.587 * img[idx + 1] + 0.114 * img[idx + 2];
+        luma[x] = lum; sum += lum;
+      }
+      const mean = sum / tw;
+      for (const b of biases) {
+        const runs = getRunLengths(luma, tw, mean + b);
+        for (const rset of [runs, runs.slice().reverse()]) {
+          const c128 = decodeCode128FromRuns(rset);
+          if (c128) return c128;
+          const c39 = decodeCode39FromRuns(rset);
+          if (c39) return c39;
+          const ean = decodeEan13FromRuns(rset);
+          if (ean) return ean;
+        }
+      }
+    }
+    return null;
+  }
+
+  /* ===================================================================== */
+  /* 5. CAMERA MANAGEMENT (ONLY OPENED ON EXPLICIT TAP)                    */
+  /* ===================================================================== */
+  async function stopCamera() {
+    if (state.camStream) {
+      state.camStream.getTracks().forEach(t => t.stop());
+      state.camStream = null;
+    }
+    state.camMode = null;
+    document.getElementById("attCamArea").classList.add("hidden");
+    document.getElementById("recCamArea").classList.add("hidden");
+    document.getElementById("btnAttToggleCam").textContent = "Activate Scanner";
+    document.getElementById("btnRecToggleCam").textContent = "📷 Activate Scanner";
+  }
+
+  async function toggleCamera(mode) {
+    if (state.camMode === mode) { await stopCamera(); return; }
+    await stopCamera();
+    const videoEl = document.getElementById(mode === "att" ? "attVideo" : "recVideo");
+    const camArea = document.getElementById(mode === "att" ? "attCamArea" : "recCamArea");
+    const toggleBtn = document.getElementById(mode === "att" ? "btnAttToggleCam" : "btnRecToggleCam");
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
+        audio: false
+      });
+      state.camStream = stream;
+      state.camMode = mode;
+      videoEl.srcObject = stream;
+      await videoEl.play();
+      camArea.classList.remove("hidden");
+      toggleBtn.textContent = "Close Scanner";
+    } catch (err) {
+      showFeedback(mode, "err", "Camera permission denied or unavailable. Use manual ID/name entry below.");
+    }
+  }
+
+  function flashScanner(mode, isErr) {
+    const el = document.getElementById(mode === "att" ? "attFlash" : "recFlash");
+    el.className = "scan-flash show" + (isErr ? " err" : "");
+    setTimeout(() => { el.className = "scan-flash"; }, 240);
+  }
+  function showFeedback(mode, kind, msg) {
+    const el = document.getElementById(mode === "att" ? "attFeedback" : "recFeedback");
+    el.className = "feedback " + kind;
+    el.textContent = msg;
+    el.classList.remove("hidden");
+  }
+
+  /* STRICT ROSTER-LOCKED MATCHING */
+  function matchStudentInRoster(cls, rawCode) {
+    if (!cls || !rawCode) return null;
+    const clean = String(rawCode).trim();
+    const digits = clean.replace(/[^0-9]/g, "");
+    const list = cls.students || [];
+    for (const s of list) {
+      const orig = String(s.origId || "").trim();
+      const sDig = orig.replace(/[^0-9]/g, "");
+      if (orig && orig.toUpperCase() === clean.toUpperCase()) return s;
+      if (digits && sDig && (sDig === digits || (s.id10 && s.id10 === digits.slice(-10).padStart(10, "0")))) return s;
+      if (s.lrn12 && digits && s.lrn12 === digits) return s;
+    }
+    return null;
+  }
+
+  /* ===================================================================== */
+  /* 6. ATTENDANCE LOGIC (15m Late / 31m+ Auto-Absent)                     */
+  /* ===================================================================== */
+  async function getOrCreateAttSession() {
+    const cls = getClassById(state.attClassId);
+    if (!cls || !state.attTerm || !state.attDate) return null;
+    const k = attKey(state.ws, cls.id, state.attTerm, state.attDate);
+    let ses = state.attRecords.find(r => r.key === k);
+    if (!ses) {
+      ses = {
+        key: k,
+        school: state.ws,
+        classId: cls.id,
+        className: cls.name,
+        term: state.attTerm,
+        date: state.attDate,
+        startTime: null,
+        records: {},       // { stuId: 'P'|'L'|'LE'|'A'|'AE' }
+        timestamps: {},    // { stuId: ms }
+        autoMarked: {},    // { stuId: true }
+        manualLock: {},    // { stuId: true }
+        updatedAt: Date.now(),
+        syncedAt: 0
+      };
+    }
+    return ses;
+  }
+
+  async function applyAutoAbsentIfDue(ses, cls) {
+    if (!ses || !cls || !ses.startTime) return false;
+    // Only run auto-absent on today's live session
+    if (ses.date !== todayIso()) return false;
+    const elapsedMin = (Date.now() - ses.startTime) / 60000;
+    if (elapsedMin < 31) return false;
+
+    let changed = false;
+    for (const s of (cls.students || [])) {
+      if (!ses.records[s.id] && !ses.manualLock[s.id]) {
+        ses.records[s.id] = "A";
+        ses.autoMarked[s.id] = true;
+        ses.timestamps[s.id] = Date.now();
+        changed = true;
+      }
+    }
+    if (changed) {
+      ses.updatedAt = Date.now();
+      await saveAttSession(ses);
+    }
+    return changed;
+  }
+
+  async function saveAttSession(ses) {
+    ses.updatedAt = Date.now();
+    await idbPut("attendance", ses);
+    const idx = state.attRecords.findIndex(r => r.key === ses.key);
+    if (idx >= 0) state.attRecords[idx] = ses;
+    else state.attRecords.push(ses);
+    updateHubBadges();
+  }
+
+  function autoStatusFromElapsed(startTime, nowTs) {
+    const mins = (nowTs - startTime) / 60000;
+    if (mins <= 15) return "P";
+    if (mins <= 30) return "L";
+    return "A";
+  }
+
+  async function markAttendance(stu, statusOverride, isScan) {
+    const cls = getClassById(state.attClassId);
+    if (!cls || !stu) return;
+    const ses = await getOrCreateAttSession();
+    const now = Date.now();
+
+    if (isScan && ses.records[stu.id]) {
+      flashScanner("att", true); beep("err");
+      showFeedback("att", "warn", `${stu.name} is already marked ${ses.records[stu.id]} today.`);
+      return;
+    }
+
+    if (!ses.startTime && ses.date === todayIso()) {
+      ses.startTime = now;
+    }
+
+    const code = statusOverride || (ses.startTime && ses.date === todayIso() ? autoStatusFromElapsed(ses.startTime, now) : "P");
+    ses.records[stu.id] = code;
+    ses.timestamps[stu.id] = now;
+    delete ses.autoMarked[stu.id];
+    if (!isScan) ses.manualLock[stu.id] = true;
+
+    await saveAttSession(ses);
+    if (isScan) {
+      flashScanner("att", false); beep("ok");
+      showFeedback("att", code === "P" ? "ok" : (code === "L" ? "warn" : "err"),
+        `✓ ${stu.name} marked ${code} at ${fmtTime(now)}`);
+    }
+    renderAttendanceView();
+  }
+
+  async function renderAttendanceView() {
+    const cls = getClassById(state.attClassId);
+    const content = document.getElementById("attContent");
+    if (!cls) { content.classList.add("hidden"); return; }
+    content.classList.remove("hidden");
+
+    const ses = await getOrCreateAttSession();
+    await applyAutoAbsentIfDue(ses, cls);
+
+    document.getElementById("attLockLabel").textContent = `Locked: ${cls.name}`;
+    const banner = document.getElementById("attTimerBanner");
+    const undoBtn = document.getElementById("btnAttUndoAuto");
+    const hasAuto = Object.keys(ses.autoMarked || {}).length > 0;
+    undoBtn.classList.toggle("hidden", !hasAuto);
+
+    if (ses.startTime) {
+      const lateAt = fmtTime(ses.startTime + 16 * 60000);
+      const absAt = fmtTime(ses.startTime + 31 * 60000);
+      banner.innerHTML = `<strong>Started ${fmtTime(ses.startTime)}</strong> • Late at <strong>${lateAt}</strong> • Auto-Absent at <strong>${absAt}</strong>`;
+    } else {
+      banner.innerHTML = `<strong>Timer ready:</strong> First scan or manual check-in starts the clock (0–15m Present • 16–30m Late • 31m+ Auto-Absent).`;
+    }
+
+    let cP = 0, cL = 0, cA = 0;
+    const listEl = document.getElementById("attRosterList");
+    const html = (cls.students || []).map(s => {
+      const st = ses.records[s.id] || "";
+      if (st === "P") cP++;
+      else if (st === "L" || st === "LE") cL++;
+      else if (st === "A" || st === "AE") cA++;
+      const tStr = ses.timestamps[s.id] ? ` • ${fmtTime(ses.timestamps[s.id])}` : "";
+      const autoTag = ses.autoMarked[s.id] ? `<span class="auto-tag">AUTO</span>` : "";
+      const pills = ["P", "L", "LE", "A", "AE"].map(code =>
+        `<button class="att-pill ${st === code ? "active-" + code : ""}" data-sid="${esc(s.id)}" data-code="${code}" type="button">${code}</button>`
+      ).join("");
+      return `
+        <div class="stu-row">
+          <div style="min-width:0;">
+            <div class="stu-name">${esc(s.name)}${autoTag}</div>
+            <div class="stu-meta">ID: ${esc(s.origId || s.id10 || "—")}${tStr}</div>
+          </div>
+          <div class="att-pills">${pills}</div>
+        </div>`;
+    }).join("");
+    listEl.innerHTML = html || `<div style="color:var(--muted);font-size:0.85rem;">No students in this roster.</div>`;
+
+    listEl.querySelectorAll(".att-pill").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const s = (cls.students || []).find(x => x.id === btn.dataset.sid);
+        if (s) markAttendance(s, btn.dataset.code, false);
+      });
+    });
+
+    document.getElementById("attStatP").textContent = cP;
+    document.getElementById("attStatL").textContent = cL;
+    document.getElementById("attStatA").textContent = cA;
+
+    const unsynced = ses.updatedAt > (ses.syncedAt || 0) && Object.keys(ses.records).length > 0;
+    document.getElementById("attSyncStatus").textContent = unsynced ? "● Unsynced changes" : (ses.syncedAt ? "✓ Synced" : "No entries yet");
+    document.getElementById("attSyncStatus").style.color = unsynced ? "var(--warn)" : "var(--ok)";
+    document.getElementById("attSyncMsg").textContent = ses.syncedAt ? `Last synced: ${new Date(ses.syncedAt).toLocaleString()}` : "Stored offline on this iPhone";
+  }
+
+  /* ===================================================================== */
+  /* 7. RECITATION LOGIC (ROSTER-LOCKED, +1 DEFAULT, 0=75 / +80 FORMULA)   */
+  /* ===================================================================== */
+  async function getOrCreateRecSession() {
+    const cls = getClassById(state.recClassId);
+    if (!cls || !state.recTerm) return null;
+    const k = recKey(state.ws, cls.id, state.recTerm);
+    let rec = state.recRecords.find(r => r.key === k);
+    if (!rec) {
+      rec = {
+        key: k,
+        school: state.ws,
+        classId: cls.id,
+        className: cls.name,
+        term: state.recTerm,
+        points: {},      // { stuId: number }
+        events: [],      // [{ id, stuId, stuName, pts, at }]
+        icsjCrit: "ptAff",
+        icsjCol: 0,
+        updatedAt: 0,
+        syncedAt: 0
+      };
+    }
+    return rec;
+  }
+
+  async function saveRecSession(rec) {
+    rec.updatedAt = Date.now();
+    await idbPut("recitation", rec);
+    const idx = state.recRecords.findIndex(r => r.key === rec.key);
+    if (idx >= 0) state.recRecords[idx] = rec;
+    else state.recRecords.push(rec);
+    updateHubBadges();
+  }
+
+  async function awardRecitation(stu, pts, isScan) {
+    const cls = getClassById(state.recClassId);
+    if (!cls || !stu) return;
+    const rec = await getOrCreateRecSession();
+    const p = Math.max(1, Number(pts) || 1);
+    rec.points[stu.id] = (Number(rec.points[stu.id]) || 0) + p;
+    rec.events.push({ id: "ev_" + Date.now(), stuId: stu.id, stuName: stu.name, pts: p, at: Date.now() });
+    if (rec.events.length > 500) rec.events = rec.events.slice(-500);
+    await saveRecSession(rec);
+
+    const total = rec.points[stu.id];
+    const grade = computeRecGrade(total);
+    if (isScan) { flashScanner("rec", false); }
+    beep("ok");
+    showFeedback("rec", "ok", `✓ +${p} pt${p > 1 ? "s" : ""} → ${stu.name} (Total: ${total} pts • Grade: ${grade})`);
+    renderRecitationView();
+  }
+
+  async function undoLastRecScan() {
+    const rec = await getOrCreateRecSession();
+    if (!rec || !rec.events.length) return;
+    const last = rec.events.pop();
+    rec.points[last.stuId] = Math.max(0, (Number(rec.points[last.stuId]) || 0) - last.pts);
+    await saveRecSession(rec);
+    showFeedback("rec", "info", `Undid +${last.pts} pt for ${last.stuName}`);
+    renderRecitationView();
+  }
+
+  async function renderRecitationView() {
+    const cls = getClassById(state.recClassId);
+    const lockLbl = document.getElementById("recLockLabel");
+    if (!cls) {
+      lockLbl.textContent = "Select a class roster first";
+      return;
+    }
+    const termLabel = (getTermOptions(state.ws).find(t => t.key === state.recTerm) || {}).label || state.recTerm;
+    lockLbl.textContent = `Locked: ${cls.name} • ${termLabel}`;
+    document.getElementById("recPtsBadge").textContent = `+${state.recPts} pt${state.recPts > 1 ? "s" : ""} / scan`;
+    document.getElementById("recScanBtnPts").textContent = String(state.recPts);
+
+    const rec = await getOrCreateRecSession();
+    const undoBtn = document.getElementById("btnRecUndo");
+    undoBtn.disabled = !rec || !rec.events.length;
+    const lastEv = rec && rec.events.length ? rec.events[rec.events.length - 1] : null;
+    document.getElementById("recLastLog").textContent = lastEv ? `Last: ${lastEv.stuName} (+${lastEv.pts})` : "No scans yet";
+
+    // Manual search results (filtered strictly to selected class)
+    renderRecManualSearch(cls, rec);
+
+    // Totals table
+    const list = (cls.students || []).map(s => {
+      const pts = Number((rec.points || {})[s.id]) || 0;
+      return { ...s, pts, grade: computeRecGrade(pts) };
+    });
+    const earned = list.filter(x => x.pts > 0).length;
+    const zeros = list.length - earned;
+    document.getElementById("recStatTotal").textContent = list.length;
+    document.getElementById("recStatEarned").textContent = earned;
+    document.getElementById("recStatZero").textContent = zeros;
+
+    let rows = state.recFilterZero ? list.filter(x => x.pts === 0) : list.slice();
+    rows.sort((a, b) => {
+      if (state.recSortBy === "pts") {
+        if (a.pts !== b.pts) return (a.pts - b.pts) * state.recSortDir;
+        return a.name.localeCompare(b.name);
+      }
+      return a.name.localeCompare(b.name) * state.recSortDir;
+    });
+    document.getElementById("sortIndName").textContent = state.recSortBy === "name" ? (state.recSortDir > 0 ? "▲" : "▼") : "";
+    document.getElementById("sortIndPts").textContent = state.recSortBy === "pts" ? (state.recSortDir > 0 ? "▲" : "▼") : "";
+
+    document.getElementById("recTotalsBody").innerHTML = rows.map(r => `
+      <tr class="${r.pts === 0 ? "zero-flag" : ""}">
+        <td>
+          <div style="font-weight:800;">${esc(r.name)}${r.pts === 0 ? '<span class="flag-badge">0 PTS</span>' : ""}</div>
+          <div style="font-size:0.72rem;color:var(--muted);">ID: ${esc(r.origId || "—")}</div>
+        </td>
+        <td class="num" style="font-weight:900;">${r.pts}${r.pts > 20 ? ' <span style="font-size:0.65rem;color:var(--ok);">CAP</span>' : ""}</td>
+        <td class="num"><span class="grade-badge ${r.pts === 0 ? "zero" : (r.grade >= 90 ? "high" : "")}">${r.grade}</span></td>
+      </tr>`).join("") || `<tr><td colspan="3" style="text-align:center;color:var(--muted);padding:16px;">No matching students.</td></tr>`;
+
+    // Sync pane info
+    const isIcsj = state.ws === "icsj";
+    document.getElementById("icsjPickerBox").classList.toggle("hidden", !isIcsj);
+    if (isIcsj) {
+      document.getElementById("icsjCritSel").value = rec.icsjCrit || "ptAff";
+      document.getElementById("icsjColSel").value = String(rec.icsjCol || 0);
+      document.getElementById("recSyncTargetInfo").textContent = `Workspace: IC-SJ/DepEd • ${cls.name} (${termLabel}) — choose criterion & column below.`;
+    } else {
+      document.getElementById("recSyncTargetInfo").textContent = `Workspace: SCT-SED • ${cls.name} (${termLabel}) → syncs directly into Recitation 1 (leaving Recitation 2 bonus rules intact).`;
+    }
+    const unsynced = rec.updatedAt > (rec.syncedAt || 0);
+    document.getElementById("recSyncMeta").innerHTML = `
+      <strong>Students with points:</strong> ${earned} / ${list.length} (${zeros} flagged at 0 pts → 75)<br>
+      <strong>Total scans recorded:</strong> ${(rec.events || []).length}<br>
+      <strong>Status:</strong> <span style="color:${unsynced ? "var(--warn)" : "var(--ok)"};font-weight:800;">${unsynced ? "Unsynced changes pending" : (rec.syncedAt ? "Synced " + new Date(rec.syncedAt).toLocaleString() : "Ready to sync")}</span>`;
+  }
+
+  function renderRecManualSearch(cls, rec) {
+    const q = document.getElementById("recManualSearch").value.trim().toLowerCase();
+    const wrap = document.getElementById("recManualResults");
+    if (!q) { wrap.innerHTML = ""; return; }
+    const hits = (cls.students || []).filter(s =>
+      s.name.toLowerCase().includes(q) || String(s.origId || "").toLowerCase().includes(q)
+    ).slice(0, 8);
+    wrap.innerHTML = hits.map(s => {
+      const cur = Number((rec.points || {})[s.id]) || 0;
+      return `
+        <div class="stu-row">
+          <div>
+            <div class="stu-name">${esc(s.name)}</div>
+            <div class="stu-meta">ID: ${esc(s.origId || "—")} • Current: ${cur} pts</div>
+          </div>
+          <button class="btn btn-ok btn-sm" data-award="${esc(s.id)}" type="button">+${state.recPts} pt</button>
+        </div>`;
+    }).join("") || `<div style="font-size:0.8rem;color:var(--muted);">No student found in ${esc(cls.name)}.</div>`;
+    wrap.querySelectorAll("[data-award]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        const s = (cls.students || []).find(x => x.id === btn.dataset.award);
+        if (s) awardRecitation(s, state.recPts, false);
+      });
+    });
+  }
+
+  /* ===================================================================== */
+  /* 8. FIREBASE SYNC (SAME zipscan-sync PROJECT)                          */
+  /* ===================================================================== */
+  function loadScript(url) {
+    return new Promise((res, rej) => {
+      if (document.querySelector(`script[src="${url}"]`)) return res();
+      const s = document.createElement("script");
+      s.src = url; s.async = true;
+      s.onload = res; s.onerror = () => rej(new Error("Failed to load " + url));
+      document.head.appendChild(s);
+    });
+  }
+
+  async function ensureFirebase() {
+    if (state.fbReady) return;
+    if (!navigator.onLine) throw new Error("You are currently offline.");
+    const base = `https://www.gstatic.com/firebasejs/${FB_VER}`;
+    await loadScript(`${base}/firebase-app-compat.js`);
+    await loadScript(`${base}/firebase-auth-compat.js`);
+    await loadScript(`${base}/firebase-firestore-compat.js`);
+    const app = firebase.apps && firebase.apps.length ? firebase.app() : firebase.initializeApp(FB_CONFIG);
+    state.auth = firebase.auth(app);
+    state.db = firebase.firestore(app);
+    state.auth.onAuthStateChanged(u => {
+      state.user = u || null;
+      updateAuthUi();
+    });
+    state.user = state.auth.currentUser || null;
+    state.fbReady = true;
+    updateAuthUi();
+  }
+
+  function updateAuthUi() {
+    const netPill = document.getElementById("netPill");
+    if (navigator.onLine) {
+      netPill.textContent = state.user ? "● Online • Synced" : "● Online";
+      netPill.className = "status-pill online";
+    } else {
+      netPill.textContent = "● Offline Mode";
+      netPill.className = "status-pill offline";
+    }
+    document.getElementById("authLine").textContent = state.user
+      ? `Signed in: ${state.user.email || state.user.displayName}`
+      : "Not signed in (offline mode active)";
+    document.getElementById("btnSignIn").classList.toggle("hidden", !!state.user);
+    document.getElementById("btnSignOut").classList.toggle("hidden", !state.user);
+    document.getElementById("rosterCountTxt").textContent = `${state.rosters.length} roster(s) cached`;
+  }
+
+  async function pullRostersFromCloud() {
+    try {
+      await ensureFirebase();
+      if (!state.user) { showToast("Please sign in with Google first."); return; }
+      const snap = await state.db.collection("users").doc(state.user.uid).collection("meta").doc("rosters").get();
+      if (!snap.exists || !Array.isArray(snap.data().classes)) {
+        showToast("No rosters found in cloud yet. Sync from MacBook first.");
+        return;
+      }
+      const remote = snap.data().classes;
+      for (const c of remote) {
+        if (c && c.id) await idbPut("rosters", c);
+      }
+      // Keep demo roster locally for easy testing
+      state.rosters = await idbGetAll("rosters");
+      updateAuthUi();
+      showToast(`Pulled ${remote.length} class roster(s)!`);
+    } catch (err) {
+      showToast("Pull failed: " + (err.message || err));
+    }
+  }
+
+  async function syncAttendanceToCloud() {
+    const cls = getClassById(state.attClassId);
+    if (!cls) return;
+    const ses = await getOrCreateAttSession();
+    try {
+      await ensureFirebase();
+      if (!state.user) { showToast("Sign in on the home screen to sync."); return; }
+      const payload = {
+        key: ses.key,
+        school: ses.school,
+        classId: ses.classId,
+        className: ses.className,
+        term: ses.term,
+        date: ses.date,
+        startTime: ses.startTime || null,
+        records: ses.records || {},
+        timestamps: ses.timestamps || {},
+        autoMarked: ses.autoMarked || {},
+        updatedAt: Date.now()
+      };
+      await state.db.collection("users").doc(state.user.uid)
+        .collection("attendance_sessions").doc(ses.key)
+        .set(payload, { merge: true });
+      ses.syncedAt = Date.now();
+      await idbPut("attendance", ses);
+      updateHubBadges();
+      renderAttendanceView();
+      showToast("Attendance synced to Unified App!");
+    } catch (err) {
+      showToast("Sync error: " + (err.message || err));
+    }
+  }
+
+  async function syncRecitationToCloud() {
+    const cls = getClassById(state.recClassId);
+    if (!cls) return;
+    const rec = await getOrCreateRecSession();
+    if (state.ws === "icsj") {
+      rec.icsjCrit = document.getElementById("icsjCritSel").value;
+      rec.icsjCol = Number(document.getElementById("icsjColSel").value) || 0;
+      await idbPut("recitation", rec);
+    }
+    try {
+      await ensureFirebase();
+      if (!state.user) { showToast("Sign in on the home screen to sync."); logSync("Blocked: not signed in."); return; }
+      const computedGrades = {};
+      const finalPoints = {};
+      for (const s of (cls.students || [])) {
+        const pts = Number((rec.points || {})[s.id]) || 0;
+        finalPoints[s.id] = pts;
+        computedGrades[s.id] = computeRecGrade(pts);
+      }
+      const payload = {
+        key: rec.key,
+        school: rec.school,
+        classId: rec.classId,
+        className: rec.className,
+        term: rec.term,
+        points: finalPoints,
+        computedGrades,
+        icsjCrit: rec.icsjCrit || "ptAff",
+        icsjCol: rec.icsjCol || 0,
+        updatedAt: Date.now()
+      };
+      await state.db.collection("users").doc(state.user.uid)
+        .collection("recitation_records").doc(rec.key)
+        .set(payload, { merge: true });
+      rec.syncedAt = Date.now();
+      await idbPut("recitation", rec);
+      updateHubBadges();
+      renderRecitationView();
+      logSync(`Synced ${cls.name} (${rec.term}) → ${Object.keys(computedGrades).length} student grade(s).`);
+      showToast("Recitation synced to Unified App!");
+    } catch (err) {
+      logSync("Sync error: " + (err.message || err));
+      showToast("Sync error: " + (err.message || err));
+    }
+  }
+
+  /* ===================================================================== */
+  /* 9. NAVIGATION & RENDER HELPERS                                        */
+  /* ===================================================================== */
+  function updateHubBadges() {
+    if (!state.ws) return;
+    const attUns = state.attRecords.filter(r => r.school === state.ws && r.updatedAt > (r.syncedAt || 0)).length;
+    const recUns = state.recRecords.filter(r => r.school === state.ws && r.updatedAt > (r.syncedAt || 0)).length;
+    const ba = document.getElementById("badgeAttUnsynced");
+    const br = document.getElementById("badgeRecUnsynced");
+    ba.textContent = attUns ? `${attUns} unsynced` : "Synced";
+    ba.className = "unsynced-pill" + (attUns ? "" : " clean");
+    br.textContent = recUns ? `${recUns} unsynced` : "Synced";
+    br.className = "unsynced-pill" + (recUns ? "" : " clean");
+  }
+
+  async function go(screen) {
+    await stopCamera();
+    state.screen = screen;
+    document.getElementById("scrLaunch").classList.toggle("hidden", screen !== "launch");
+    document.getElementById("scrHub").classList.toggle("hidden", screen !== "hub");
+    document.getElementById("scrAtt").classList.toggle("hidden", screen !== "att");
+    document.getElementById("scrRec").classList.toggle("hidden", screen !== "rec");
+    document.getElementById("btnNavBack").classList.toggle("hidden", screen === "launch");
+
+    document.body.classList.remove("theme-sct", "theme-icsj");
+    if (state.ws === "sct") document.body.classList.add("theme-sct");
+    if (state.ws === "icsj") document.body.classList.add("theme-icsj");
+
+    const hdrT = document.getElementById("hdrTitle");
+    const hdrS = document.getElementById("hdrSub");
+    if (screen === "launch") {
+      hdrT.textContent = "AttendScan";
+      hdrS.textContent = "Offline Attendance & Recitation";
+    } else {
+      const sName = state.ws === "icsj" ? "IC-SJ / DepEd" : "SCT-SED";
+      hdrT.textContent = screen === "hub" ? sName : (screen === "att" ? `${sName} • Attendance` : `${sName} • Recitation`);
+      hdrS.textContent = state.ws === "icsj" ? "Instituto de Caceres – San Jose" : "Siena College Tigaon, Inc.";
+    }
+    if (screen === "hub") {
+      document.getElementById("hubSchoolName").textContent = state.ws === "icsj"
+        ? "Instituto de Caceres – San Jose"
+        : "Siena College Tigaon, Inc.";
+      updateHubBadges();
+    }
+    if (screen === "att") { populateClassSelectors("att"); renderAttendanceView(); }
+    if (screen === "rec") { populateClassSelectors("rec"); renderRecitationView(); }
+  }
+
+  function populateClassSelectors(mode) {
+    const classes = getWsClasses(state.ws);
+    const terms = getTermOptions(state.ws);
+    const cSel = document.getElementById(mode === "att" ? "attClassSel" : "recClassSel");
+    const tSel = document.getElementById(mode === "att" ? "attTermSel" : "recTermSel");
+    const curC = mode === "att" ? state.attClassId : state.recClassId;
+    const curT = mode === "att" ? state.attTerm : state.recTerm;
+
+    cSel.innerHTML = classes.length
+      ? `<option value="">— Select Class Roster —</option>` + classes.map(c =>
+          `<option value="${esc(c.id)}">${esc(c.name)} (${(c.students || []).length})</option>`).join("")
+      : `<option value="">No rosters yet (Pull Live Rosters on Home)</option>`;
+    tSel.innerHTML = terms.map(t => `<option value="${esc(t.key)}">${esc(t.label)}</option>`).join("");
+
+    if (classes.some(c => c.id === curC)) cSel.value = curC;
+    else if (classes.length === 1) {
+      cSel.value = classes[0].id;
+      if (mode === "att") state.attClassId = classes[0].id;
+      else state.recClassId = classes[0].id;
+    }
+    const useT = terms.some(t => t.key === curT) ? curT : terms[0].key;
+    tSel.value = useT;
+    if (mode === "att") state.attTerm = useT;
+    else state.recTerm = useT;
+  }
+
+  /* ===================================================================== */
+  /* 10. EVENT BINDINGS & INIT                                             */
+  /* ===================================================================== */
+  function bindEvents() {
+    document.querySelectorAll(".ws-card").forEach(btn => {
+      btn.addEventListener("click", () => { state.ws = btn.dataset.ws; state.attClassId = ""; state.recClassId = ""; go("hub"); });
+    });
+    document.getElementById("btnNavBack").addEventListener("click", () => {
+      if (state.screen === "att" || state.screen === "rec") go("hub");
+      else go("launch");
+    });
+    document.getElementById("btnSwitchWs").addEventListener("click", () => go("launch"));
+    document.getElementById("btnOpenAtt").addEventListener("click", () => go("att"));
+    document.getElementById("btnOpenRec").addEventListener("click", () => go("rec"));
+
+    // Auth & Roster Pull
+    document.getElementById("btnSignIn").addEventListener("click", async () => {
+      try {
+        await ensureFirebase();
+        const provider = new firebase.auth.GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        try {
+          const cred = await state.auth.signInWithPopup(provider);
+          state.user = cred.user || state.auth.currentUser;
+        } catch (popErr) {
+          if (popErr && popErr.code === "auth/popup-blocked") {
+            await state.auth.signInWithRedirect(provider);
+            return;
+          }
+          throw popErr;
+        }
+        updateAuthUi();
+        showToast("Signed in! Tap Pull Live Rosters.");
+      } catch (err) {
+        showToast("Sign-in error: " + (err.message || err));
+      }
+    });
+    document.getElementById("btnSignOut").addEventListener("click", async () => {
+      if (state.auth) await state.auth.signOut();
+      state.user = null; updateAuthUi(); showToast("Signed out.");
+    });
+    document.getElementById("btnPullRosters").addEventListener("click", pullRostersFromCloud);
+
+    // Attendance Controls
+    document.getElementById("attClassSel").addEventListener("change", e => { state.attClassId = e.target.value; stopCamera(); renderAttendanceView(); });
+    document.getElementById("attTermSel").addEventListener("change", e => { state.attTerm = e.target.value; renderAttendanceView(); });
+    document.getElementById("attDateInp").value = state.attDate;
+    document.getElementById("attDateInp").addEventListener("change", e => { state.attDate = e.target.value || todayIso(); renderAttendanceView(); });
+    document.getElementById("btnAttToggleCam").addEventListener("click", () => toggleCamera("att"));
+    document.getElementById("btnAttScanNow").addEventListener("click", async () => {
+      const cls = getClassById(state.attClassId);
+      if (!cls) return;
+      const code = await decodeFromVideo(document.getElementById("attVideo"));
+      if (!code) {
+        flashScanner("att", true); beep("err");
+        showFeedback("att", "warn", "No barcode detected. Hold closer in good light and tap Scan again.");
+        return;
+      }
+      const stu = matchStudentInRoster(cls, code);
+      if (!stu) {
+        flashScanner("att", true); beep("err");
+        showFeedback("att", "err", `⚠ "${code}" is NOT in ${cls.name}. Nothing recorded.`);
+        return;
+      }
+      await markAttendance(stu, null, true);
+    });
+    document.getElementById("btnAttMarkAllP").addEventListener("click", async () => {
+      const cls = getClassById(state.attClassId);
+      if (!cls) return;
+      const ses = await getOrCreateAttSession();
+      if (!ses.startTime && ses.date === todayIso()) ses.startTime = Date.now();
+      for (const s of (cls.students || [])) {
+        if (!ses.records[s.id]) {
+          ses.records[s.id] = "P";
+          ses.timestamps[s.id] = Date.now();
+          ses.manualLock[s.id] = true;
+        }
+      }
+      await saveAttSession(ses);
+      renderAttendanceView();
+      showToast("Marked remaining students Present.");
+    });
+    document.getElementById("btnAttEditStart").addEventListener("click", async () => {
+      const ses = await getOrCreateAttSession();
+      if (!ses) return;
+      const cur = ses.startTime ? new Date(ses.startTime).toTimeString().slice(0, 5) : new Date().toTimeString().slice(0, 5);
+      const val = prompt("Set session Start Time (24-hour HH:MM):", cur);
+      if (!val || !/^\d{1,2}:\d{2}$/.test(val.trim())) return;
+      const [hh, mm] = val.trim().split(":").map(Number);
+      const d = new Date(ses.date + "T00:00:00");
+      d.setHours(hh, mm, 0, 0);
+      ses.startTime = d.getTime();
+      await saveAttSession(ses);
+      renderAttendanceView();
+    });
+    document.getElementById("btnAttUndoAuto").addEventListener("click", async () => {
+      const ses = await getOrCreateAttSession();
+      if (!ses) return;
+      Object.keys(ses.autoMarked || {}).forEach(sid => {
+        delete ses.records[sid];
+        delete ses.autoMarked[sid];
+      });
+      await saveAttSession(ses);
+      renderAttendanceView();
+      showToast("Cleared auto-marked absences.");
+    });
+    document.getElementById("btnAttSyncNow").addEventListener("click", syncAttendanceToCloud);
+
+    // Recitation Controls
+    document.getElementById("recClassSel").addEventListener("change", e => { state.recClassId = e.target.value; stopCamera(); renderRecitationView(); });
+    document.getElementById("recTermSel").addEventListener("change", e => { state.recTerm = e.target.value; renderRecitationView(); });
+    document.querySelectorAll(".subtab").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.recTab = btn.dataset.rectab;
+        document.querySelectorAll(".subtab").forEach(b => b.classList.toggle("active", b === btn));
+        document.getElementById("recPaneScan").classList.toggle("hidden", state.recTab !== "scan");
+        document.getElementById("recPaneTotals").classList.toggle("hidden", state.recTab !== "totals");
+        document.getElementById("recPaneSync").classList.toggle("hidden", state.recTab !== "sync");
+        if (state.recTab !== "scan") stopCamera();
+        renderRecitationView();
+      });
+    });
+    document.querySelectorAll("[data-pts]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.recPts = Number(btn.dataset.pts);
+        document.getElementById("recCustomPts").value = "";
+        document.querySelectorAll("[data-pts]").forEach(b => b.classList.toggle("active", b === btn));
+        renderRecitationView();
+      });
+    });
+    document.getElementById("recCustomPts").addEventListener("input", e => {
+      const v = Math.max(1, Math.min(20, Number(e.target.value) || 0));
+      if (v > 0) {
+        state.recPts = v;
+        document.querySelectorAll("[data-pts]").forEach(b => b.classList.remove("active"));
+        renderRecitationView();
+      }
+    });
+    document.getElementById("btnRecToggleCam").addEventListener("click", () => {
+      if (!state.recClassId) { showFeedback("rec", "warn", "Select a class roster first before activating the scanner."); return; }
+      toggleCamera("rec");
+    });
+    document.getElementById("btnRecScanNow").addEventListener("click", async () => {
+      const cls = getClassById(state.recClassId);
+      if (!cls) { showFeedback("rec", "warn", "Select a class roster first."); return; }
+      const code = await decodeFromVideo(document.getElementById("recVideo"));
+      if (!code) {
+        flashScanner("rec", true); beep("err");
+        showFeedback("rec", "warn", "No barcode detected. Hold steady inside the green frame and tap Scan again.");
+        return;
+      }
+      const stu = matchStudentInRoster(cls, code);
+      if (!stu) {
+        flashScanner("rec", true); beep("err");
+        showFeedback("rec", "err", `⚠ "${code}" is NOT in ${cls.name}. No points awarded.`);
+        return;
+      }
+      await awardRecitation(stu, state.recPts, true);
+    });
+    document.getElementById("btnRecUndo").addEventListener("click", undoLastRecScan);
+    document.getElementById("recManualSearch").addEventListener("input", () => renderRecitationView());
+    document.getElementById("thSortName").addEventListener("click", () => {
+      if (state.recSortBy === "name") state.recSortDir *= -1;
+      else { state.recSortBy = "name"; state.recSortDir = 1; }
+      renderRecitationView();
+    });
+    document.getElementById("thSortPts").addEventListener("click", () => {
+      if (state.recSortBy === "pts") state.recSortDir *= -1;
+      else { state.recSortBy = "pts"; state.recSortDir = -1; }
+      renderRecitationView();
+    });
+    document.getElementById("btnRecFilterZero").addEventListener("click", e => {
+      state.recFilterZero = !state.recFilterZero;
+      e.target.classList.toggle("active", state.recFilterZero);
+      renderRecitationView();
+    });
+    document.getElementById("btnRecSyncNow").addEventListener("click", syncRecitationToCloud);
+
+    window.addEventListener("online", updateAuthUi);
+    window.addEventListener("offline", updateAuthUi);
+    // Catch-up auto-absent check when iPhone resumes app from background/lock
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible" && state.screen === "att" && state.attClassId) {
+        renderAttendanceView();
+      }
+    });
+    // Live 30s ticker while Attendance screen is open
+    setInterval(() => {
+      if (state.screen === "att" && state.attClassId && document.visibilityState === "visible") {
+        renderAttendanceView();
+      }
+    }, 30000);
+  }
+
+  async function init() {
+    await openDb();
+    state.rosters = await idbGetAll("rosters");
+    if (!state.rosters.some(c => c.id === DEMO_ROSTER_SCT.id)) {
+      await idbPut("rosters", DEMO_ROSTER_SCT);
+      state.rosters.unshift(DEMO_ROSTER_SCT);
+    }
+    state.attRecords = await idbGetAll("attendance");
+    state.recRecords = await idbGetAll("recitation");
+    bindEvents();
+    updateAuthUi();
+    if (navigator.onLine) {
+      ensureFirebase().catch(() => {});
+    }
+  }
+  init();
+})();
+</script>
+<script>
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+    });
+  }
+</script>
+</body>
+</html>
