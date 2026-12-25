@@ -223,7 +223,11 @@
       <div id="hdrSub" class="brand-sub">Offline Attendance &amp; Recitation</div>
     </div>
   </div>
-  <div id="netPill" class="status-pill">Checking...</div>
+  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+    <button id="btnGlobalUndo" class="icon-btn hidden" type="button" title="Undo last change" style="padding:5px 8px;font-size:0.82rem;">↩</button>
+    <button id="btnGlobalRedo" class="icon-btn hidden" type="button" title="Redo change" style="padding:5px 8px;font-size:0.82rem;">↪</button>
+    <div id="netPill" class="status-pill">Checking...</div>
+  </div>
 </header>
 
 <main class="container">
@@ -272,7 +276,7 @@
     </button>
 
     <div style="text-align:center;font-size:0.72rem;color:var(--muted);margin-top:8px;">
-      AttendScan PWA v1.0.4 • Full 2-Way Attendance & Tombstones
+      AttendScan PWA v1.0.5 • Full 2-Way Attendance & Tombstones
     </div>
   </section>
 
@@ -421,6 +425,7 @@
       <div class="card card-tight">
         <button id="btnAttSyncNow" class="btn btn-dark btn-block" type="button">☁ Sync Attendance to Unified App</button>
         <div id="attSyncMsg" style="font-size:0.74rem;color:var(--muted);text-align:center;margin-top:6px;"></div>
+        <div id="attSyncLog" style="margin-top:8px;max-height:110px;overflow-y:auto;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:6px 8px;font-family:ui-monospace,monospace;font-size:0.7rem;color:#334155;">Ready.</div>
       </div>
     </div>
   </section>
@@ -1058,6 +1063,7 @@
     }
     const mins = startTime ? (now - startTime) / 60000 : 0;
     const autoCode = mins <= 15 ? "P" : (mins <= 30 ? "L" : "A");
+    pushUndoSnapshot();
     const code = statusOverride || (ses.date === todayIso() && startTime ? autoCode : "P");
     ses.records[stu.id] = code;
     ses.timestamps[stu.id] = now;
@@ -1243,6 +1249,7 @@
     updateHubBadges();
   }
   async function awardRecitation(stu, pts, isScan) {
+    pushUndoSnapshot();
     if (!stu) return;
     const rec = await getOrCreateRecSessionFor(stu._classId);
     if (!rec) return;
@@ -1426,6 +1433,8 @@
       });
       wrap.querySelectorAll("[data-ev-del]").forEach(btn => {
         btn.addEventListener("click", async () => {
+          if (!confirm("Delete this recitation point entry?")) return;
+          pushUndoSnapshot();
           const r2 = await getOrCreateRecSessionFor(classId);
           r2.events = (r2.events || []).filter(e => e.id !== btn.dataset.evDel);
           r2.points[stuId] = r2.events.filter(e => e.stuId === stuId).reduce((a, b) => a + (Number(b.pts) || 0), 0);
@@ -1484,7 +1493,8 @@
       for (const c of remote) if (c && c.id) await idbPut("rosters", c);
       state.rosters = (await idbGetAll("rosters")).sort((a, b) => classDisplayName(a).localeCompare(classDisplayName(b)));
       updateAuthUi();
-      showToast(`Pulled ${remote.length} class roster(s)!`);
+      await pullAttendanceSessionsFromCloud(true);
+      showToast(`Pulled ${remote.length} class roster(s) & synced attendance sessions!`);
     } catch (err) { showToast("Pull failed: " + (err.message || err)); }
   }
   
@@ -1610,10 +1620,11 @@
         }, { merge: true });
         ses.syncedAt = Date.now();
         await idbPut("attendance", ses);
+        attLogSync(`OK → ${ses.key} (${Object.keys(ses.records || {}).length} student(s))`);
       }
       updateHubBadges(); renderAttendanceView();
       showToast(`Synced attendance for ${classes.length} class(es)!`);
-    } catch (err) { showToast("Sync error: " + (err.message || err)); }
+    } catch (err) { attLogSync("ERROR → " + (err.message || err)); showToast("Sync error: " + (err.message || err)); }
   }
   async function syncRecitationToCloud() {
     const classes = getActiveClasses();
@@ -1692,6 +1703,7 @@
     await stopCamera();
     state.screen = screen;
     document.getElementById("scrLaunch").classList.toggle("hidden", screen !== "launch");
+    _updateUndoRedoUi();
     document.getElementById("scrHub").classList.toggle("hidden", screen !== "hub");
     document.getElementById("scrAtt").classList.toggle("hidden", screen !== "att");
     document.getElementById("scrRec").classList.toggle("hidden", screen !== "rec");
@@ -1849,6 +1861,7 @@
       });
     });
   });
+  document.getElementById("attEditModal").addEventListener("click", (e) => { if (e.target.id === "attEditModal") { e.currentTarget.classList.add("hidden"); _attEditCtx = null; } });
   document.getElementById("btnAttEditClose").addEventListener("click", () => {
     document.getElementById("attEditModal").classList.add("hidden"); _attEditCtx = null;
   });
@@ -1882,6 +1895,66 @@
     document.getElementById("btnAttToggleSesBox").textContent = hidden ? "Show Setup ▼" : "Hide Setup ▲";
   });
 
+
+  function attLogSync(msg) {
+    const el = document.getElementById("attSyncLog");
+    if (!el) return;
+    const t = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    el.textContent = `[${t}] ${msg}\n` + (el.textContent === "Ready." ? "" : el.textContent);
+  }
+  const _undoStack = [];
+  const _redoStack = [];
+  let _restoringSnap = false;
+  function _makeSnap() {
+    return JSON.stringify({ att: state.attRecords || [], rec: state.recRecords || [] });
+  }
+  function _updateUndoRedoUi() {
+    const u = document.getElementById("btnGlobalUndo");
+    const r = document.getElementById("btnGlobalRedo");
+    const show = (state.screen === "att" || state.screen === "rec");
+    if (u) { u.classList.toggle("hidden", !show); u.disabled = _undoStack.length === 0; u.style.opacity = _undoStack.length ? "1" : "0.4"; }
+    if (r) { r.classList.toggle("hidden", !show); r.disabled = _redoStack.length === 0; r.style.opacity = _redoStack.length ? "1" : "0.4"; }
+  }
+  function pushUndoSnapshot() {
+    if (_restoringSnap) return;
+    _undoStack.push(_makeSnap());
+    if (_undoStack.length > 25) _undoStack.shift();
+    _redoStack.length = 0;
+    _updateUndoRedoUi();
+  }
+  async function applySnapshot(snapJson) {
+    _restoringSnap = true;
+    try {
+      const data = JSON.parse(snapJson);
+      state.attRecords = Array.isArray(data.att) ? data.att : [];
+      state.recRecords = Array.isArray(data.rec) ? data.rec : [];
+      await idbClear("attendance");
+      for (const a of state.attRecords) await idbPut("attendance", a);
+      await idbClear("recitation");
+      for (const r of state.recRecords) await idbPut("recitation", r);
+      updateHubBadges();
+      if (state.screen === "att") renderAttendanceView();
+      if (state.screen === "rec") renderRecitationView();
+    } finally {
+      _restoringSnap = false;
+      _updateUndoRedoUi();
+    }
+  }
+  async function performUndo() {
+    if (!_undoStack.length) return;
+    _redoStack.push(_makeSnap());
+    await applySnapshot(_undoStack.pop());
+    showToast("↩ Undid last change.");
+  }
+  async function performRedo() {
+    if (!_redoStack.length) return;
+    _undoStack.push(_makeSnap());
+    await applySnapshot(_redoStack.pop());
+    showToast("↪ Redid change.");
+  }
+
+  document.getElementById("btnGlobalUndo").addEventListener("click", performUndo);
+  document.getElementById("btnGlobalRedo").addEventListener("click", performRedo);
   document.getElementById("btnAttSortMajor").addEventListener("click", () => { state.attSortBy = "major"; renderAttendanceView(); });
 
     document.getElementById("recTermSel").addEventListener("change", e => { state.activeTerm = e.target.value; renderRecitationView(); });
@@ -1969,6 +2042,8 @@
     });
     document.getElementById("btnSdClearAll").addEventListener("click", async () => {
       if (!state.detailTarget) return;
+      if (!confirm("Clear ALL recitation points for this student? This will remove every recorded entry for this term.")) return;
+      pushUndoSnapshot();
       const { classId, stuId } = state.detailTarget;
       const r2 = await getOrCreateRecSessionFor(classId);
       r2.events = (r2.events || []).filter(e => e.stuId !== stuId); r2.points[stuId] = 0;
@@ -2000,8 +2075,8 @@
 </script>
 
   <!-- MODAL: PER-STUDENT ATTENDANCE EDIT -->
-  <div id="attEditModal" class="modal-backdrop hidden">
-    <div class="modal-card">
+  <div id="attEditModal" class="modal-back hidden">
+    <div class="modal-sheet">
       <div class="row-between" style="margin-bottom:8px;">
         <h3 id="attEditTitle" style="margin:0;font-size:1rem;">Edit Attendance</h3>
         <button id="btnAttEditClose" class="btn btn-outline btn-sm" type="button">✕</button>
